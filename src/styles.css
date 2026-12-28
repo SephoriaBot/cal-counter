@@ -94,3 +94,63 @@ section h2 ~ h2 { margin-top: 2rem; }
   .food-entry, .food-result { padding-inline: .65rem; }
 }
 @media (prefers-reduced-motion: reduce) { .calorie-track span { transition: none; } }
+
+/* Responsive polish — appended to the existing Tome styles.
+   Keep the established cookbook illustration sizes intact. */
+html { min-width: 320px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { box-sizing: border-box; }
+body { min-width: 320px; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+main { width: min(100%, 42rem); padding: clamp(.9rem, 4vw, 1.25rem); padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+h1 { font-size: clamp(1.45rem, 5vw, 1.7rem); }
+h2 { font-size: clamp(1.2rem, 4vw, 1.3rem); }
+input, select, button { font: inherit; }
+input, select { min-width: 0; min-height: 2.85rem; }
+button { min-height: 2.85rem; touch-action: manipulation; transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease, border-color .16s ease; }
+button:active:not(:disabled) { transform: scale(.985); }
+button:hover:not(:disabled) { box-shadow: 0 2px 9px rgb(31 29 23 / 7%); }
+
+/* Navigation artwork stays compact, with labels below when images are present. */
+nav { z-index: 5; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+nav button { min-width: 0; padding: .55rem .2rem; font-size: clamp(.72rem, 2.8vw, .88rem); }
+nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(2rem, 9vw, 2.6rem); max-width: 100%; margin: 0 auto .2rem; object-fit: contain; }
+
+/* Preserve the corrected illustration scale. */
+.log-empty-state img { display: block; width: min(7.5rem, 38%); max-width: 7.5rem; max-height: 7rem; height: auto; object-fit: contain; }
+.goal-ribbon { display: block; width: 2.5rem; height: 2.5rem; max-width: 2.5rem; object-fit: contain; }
+.art-callout img { display: block; width: min(7.5rem, 38%); max-width: 7.5rem; max-height: 7rem; height: auto; object-fit: contain; }
+.art-callout.celebration img { width: min(6rem, 32%); max-width: 6rem; max-height: 6rem; }
+
+/* Keep content from forcing horizontal scrolling on narrow phones. */
+.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid > *, .food-entry-info, .food-search-row > *, .manual-food-form > * { min-width: 0; }
+.food-entry, .food-result { min-width: 0; }
+.food-entry-info strong { overflow-wrap: anywhere; }
+.history-chart-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
+.history-chart { min-width: 0; }
+
+@media (max-width: 420px) {
+  main { padding-inline: .85rem; }
+  .log-heading { align-items: start; gap: .55rem; }
+  .log-date { width: min(9.5rem, 48%); }
+  .calorie-card { padding: .95rem; }
+  .add-food-panel, .history-panel { padding: .8rem; }
+  .food-search-row { align-items: end; gap: .5rem; }
+  .search-button { min-width: 4.5rem; padding-inline: .55rem; }
+  .food-entry, .food-result { gap: .5rem; padding-inline: .65rem; }
+  .text-button, .subtle-button { padding-inline: .4rem; }
+}
+@media (max-width: 360px) {
+  .grid, .manual-food-form .grid { grid-template-columns: minmax(0, 1fr); }
+  .log-heading { flex-direction: column; align-items: stretch; }
+  .log-date { width: 100%; }
+  nav button { font-size: .7rem; }
+  nav button img { width: 1.9rem; height: 1.9rem; }
+}
+@media (min-width: 600px) {
+  main { padding-top: 1.5rem; }
+  nav { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
