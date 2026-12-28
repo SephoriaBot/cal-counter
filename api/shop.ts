@@ -1,4 +1,5 @@
 import { createClient } from '@libsql/client/web'
+import { getRecipes } from './_recipes.js'
 
 const ACTOR = 'alduinxx~stop-shop-food-lion-giant-hannaford-scraper'
 const SKIP = ['water', 'salt', 'pepper', 'salt and pepper']
@@ -75,8 +76,8 @@ export default async function handler(req: any, res: any) {
         .map((s: any) => s.options?.[s.pick]).filter(Boolean))
     if (!picked.length) return res.status(400).json({ error: 'No meals saved for that week. Make a plan first.' })
 
-    const ids = [...new Set(picked.map((m: any) => m.id))].join(',')
-    const recipes = await getJson(`https://api.spoonacular.com/recipes/informationBulk?ids=${ids}&apiKey=${process.env.SPOONACULAR_API_KEY}`)
+    const ids = [...new Set(picked.map((m: any) => Number(m.id)))]
+    const recipes = await getRecipes(db, ids, list => getJson(`https://api.spoonacular.com/recipes/informationBulk?ids=${list}&includeNutrition=true&apiKey=${process.env.SPOONACULAR_API_KEY}`))
     const items = new Map<string, Record<string, number>>()
     for (const meal of picked) {
       const recipe = recipes.find((r: any) => r.id === meal.id)

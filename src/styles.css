@@ -27,3 +27,8 @@ legend { font-weight: 600; margin-bottom: .4rem; }
 .option small { display: block; color: var(--muted); }
 a { color: var(--ink); font-size: .9rem; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+nav { position: sticky; top: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--paper); border-bottom: 1px solid var(--line); margin-bottom: 1.25rem; }
+nav button { margin: 0; background: none; border: 0; border-bottom: 4px solid transparent; border-radius: 0; }
+nav button[aria-pressed='true'] { border-bottom-color: var(--yellow); }
+section { margin-top: 0; }
+section h2 ~ h2 { margin-top: 2rem; }

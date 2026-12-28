@@ -1,4 +1,5 @@
 import { createClient } from '@libsql/client/web'
+import { getRecipes } from './_recipes.js'
 
 const API = 'https://api.spoonacular.com/recipes'
 
@@ -98,8 +99,8 @@ export default async function handler(req: any, res: any) {
       if (rows[0]) {
         days = JSON.parse(String(rows[0].data))
         if (!days[0]?.[0]?.options) return res.status(400).json({ error: 'This plan is from the old version. Make a new one.' })
-        const ids = [...new Set(days.flat().flatMap(x => x.options.map(o => o.id)))].join(',')
-        recipes = (await spoon('informationBulk', { ids, includeNutrition: 'true' })).map(simplify)
+        const ids = [...new Set(days.flat().flatMap(x => x.options.map(o => o.id)))]
+        recipes = (await getRecipes(db, ids, list => spoon('informationBulk', { ids: list, includeNutrition: 'true' }))).map(simplify)
       }
     }
     res.status(200).json({ days, recipes })

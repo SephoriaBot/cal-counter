@@ -27,6 +27,7 @@ export default function App() {
   const [message, setMessage] = useState('')
   const [id, setId] = useState(1)
   const [busy, setBusy] = useState(false)
+  const [tab, setTab] = useState('Log')
 
   const set = (key: keyof Profile) => (e: { target: { value: string } }) =>
     setP({ ...p, [key]: e.target.value })
@@ -83,7 +84,7 @@ export default function App() {
 
   return (
     <main>
-      <h1>{p.name ? `${p.name}’s profile` : 'Your profile'}</h1>
+      <h1>{p.name ? `${p.name}’s meal plan` : 'Meal plan'}</h1>
 
       <div className="grid people">
         {[1, 2].map(n => (
@@ -91,6 +92,15 @@ export default function App() {
         ))}
       </div>
 
+      <p role="status">{message}</p>
+
+      <nav>
+        {['Log', 'Meals', 'Shop', 'Profile'].map(t => (
+          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>
+        ))}
+      </nav>
+
+      <div hidden={tab !== 'Profile'}>
       <section className="target">
         {calories ? (
           <>
@@ -123,11 +133,17 @@ export default function App() {
       </label>
 
       <button disabled={busy} onClick={() => call('PUT')}>Save profile</button>
-      <p role="status">{message}</p>
+      </div>
 
-      <Log key={`log-${id}`} id={id} password={password} target={calories} />
-      <Plan key={id} id={id} password={password} calories={calories} diet={p.diet} weeks={p.weeks} avoid={p.avoid} />
-      <Shop password={password} zip={p.zip} store={p.store} />
+      <div hidden={tab !== 'Log'}>
+        <Log key={`log-${id}`} id={id} password={password} target={calories} />
+      </div>
+      <div hidden={tab !== 'Meals'}>
+        <Plan key={id} id={id} password={password} calories={calories} diet={p.diet} weeks={p.weeks} avoid={p.avoid} />
+      </div>
+      <div hidden={tab !== 'Shop'}>
+        <Shop password={password} zip={p.zip} store={p.store} />
+      </div>
     </main>
   )
 }
