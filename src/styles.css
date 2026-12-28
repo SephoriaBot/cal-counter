@@ -735,3 +735,264 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
     width: 100%;
   }
 }
+
+
+/* ================= PROFILE / PERSONAL COOKBOOK ================= */
+
+.profile-page {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1rem 0 2.5rem;
+  min-width: 0;
+}
+
+.profile-heading {
+  margin-bottom: 1.5rem;
+}
+
+.profile-eyebrow {
+  display: block;
+  margin-bottom: .45rem;
+  color: #9a7654;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
+.profile-heading h2 {
+  margin: 0;
+  color: #49352a;
+  font-family: Georgia, serif;
+  font-size: clamp(1.8rem, 6vw, 2.5rem);
+  font-weight: 500;
+}
+
+.profile-heading p {
+  margin: .45rem 0 0;
+  color: #88766a;
+  font-size: .95rem;
+}
+
+.profile-target {
+  margin-bottom: 1.75rem;
+  padding: 1.4rem 1rem;
+  border: 1px solid #d9c2a8;
+  border-radius: 16px;
+  background: #f4e9dc;
+  text-align: center;
+}
+
+.profile-target > span {
+  display: block;
+  margin-bottom: .4rem;
+  color: #8b6b4e;
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+
+.profile-target > strong {
+  display: block;
+  color: #523b2b;
+  font-family: Georgia, serif;
+  font-size: clamp(2.4rem, 9vw, 3.2rem);
+  font-weight: 600;
+}
+
+.profile-target > p {
+  margin: .2rem 0 1rem;
+  color: #8b796b;
+  font-size: .85rem;
+}
+
+.profile-macros {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: .5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ddc9b5;
+}
+
+.profile-macros div {
+  display: grid;
+  gap: .2rem;
+}
+
+.profile-macros strong {
+  color: #654a37;
+  font-family: Georgia, serif;
+  font-size: 1.2rem;
+}
+
+.profile-macros span {
+  color: #8b796b;
+  font-size: .75rem;
+}
+
+.profile-section {
+  margin-bottom: 1.5rem;
+  padding: 1.1rem;
+  border: 1px solid #e5d5c5;
+  border-radius: 15px;
+  background: #fffdf9;
+}
+
+.profile-section-heading {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: 1rem;
+  padding-bottom: .75rem;
+  border-bottom: 1px solid #eee3d8;
+}
+
+.profile-section-heading > span {
+  color: #b18a67;
+  font-family: Georgia, serif;
+  font-size: .85rem;
+}
+
+.profile-section-heading h3 {
+  margin: 0;
+  color: #654a37;
+  font-family: Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem;
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  min-width: 0;
+  color: #654a37;
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.profile-field input,
+.profile-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: .65rem .75rem;
+  border: 1px solid #dfcdbb;
+  border-radius: 9px;
+  background: #fffaf4;
+  color: #513b2d;
+  font: inherit;
+  font-weight: 400;
+}
+
+.profile-field input:focus,
+.profile-field select:focus {
+  outline: 2px solid #b88b65;
+  outline-offset: 1px;
+}
+
+.profile-full {
+  grid-column: 1 / -1;
+}
+
+.profile-actions {
+  display: grid;
+  gap: .75rem;
+  margin-top: 1.5rem;
+}
+
+.profile-save-button {
+  min-height: 48px;
+  padding: .8rem 1.2rem;
+  border: 1px solid #9b6846;
+  border-radius: 12px;
+  background: #9b6846;
+  color: #fffaf2;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.profile-save-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.profile-password-button {
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  color: #987b66;
+  font: inherit;
+  font-size: .82rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.login-page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.login-card {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border: 1px solid #e5d5c5;
+  border-radius: 16px;
+  background: #fffdf9;
+}
+
+.login-card h2 {
+  margin-top: 0;
+  color: #49352a;
+  font-family: Georgia, serif;
+  font-weight: 500;
+}
+
+.login-card > p {
+  color: #88766a;
+}
+
+.login-card label {
+  display: grid;
+  gap: .4rem;
+  margin: 1rem 0;
+  color: #654a37;
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.login-card input {
+  min-height: 43px;
+  padding: .65rem .75rem;
+  border: 1px solid #dfcdbb;
+  border-radius: 9px;
+  background: #fffaf4;
+  font: inherit;
+}
+
+@media (max-width: 520px) {
+  .profile-page {
+    padding: .65rem 0 2rem;
+  }
+
+  .profile-section {
+    padding: .9rem;
+  }
+
+  .profile-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-full {
+    grid-column: auto;
+  }
+}
