@@ -73,7 +73,7 @@ export default function App() {
   if (!loaded)
     return (
       <main>
-        <h1>Tome</h1>
+        <h1 className="brand"><img src="/app-icon.png" alt="" />Tome</h1>
         <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} /></label>
         <button onClick={() => call('GET')}>Open</button>
         <p role="status">{message}</p>
@@ -97,7 +97,7 @@ export default function App() {
 
   return (
     <main>
-      <h1>Tome</h1>
+      <h1 className="brand"><img src="/app-icon.png" alt="" />Tome</h1>
 
       <div className="grid people">
         {[1, 2].map(n => (
@@ -109,7 +109,10 @@ export default function App() {
 
       <nav>
         {['Log', 'Meals', 'Shop', 'Profile'].map(t => (
-          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>
+          <button className="tab-button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+            <img src={`/${t.toLowerCase()}.png`} alt="" />
+            <span>{t}</span>
+          </button>
         ))}
       </nav>
 

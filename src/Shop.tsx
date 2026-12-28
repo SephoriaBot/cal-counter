@@ -51,6 +51,12 @@ export default function Shop({ password, zip, store }: Props) {
       <button disabled={busy} onClick={() => load(false)}>Make list</button>
       <button disabled={busy} onClick={() => load(true)}>Get {store} prices</button>
       <p role="status">{message}</p>
+      {!items.length && (
+        <div className="art-callout empty-state">
+          <img src="/empty.png" alt="Open cookbook on a blank page" />
+          <span>Your shopping list will appear here.</span>
+        </div>
+      )}
       {items.map(i => (
         <div className="option" key={i.name}>
           <span>

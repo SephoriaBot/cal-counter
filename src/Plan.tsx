@@ -76,6 +76,12 @@ export default function Plan({ id, password, ...settings }: Props) {
       <button disabled={busy || !settings.calories} onClick={() => load('POST')}>Make a new plan</button>
       <button disabled={busy} onClick={() => load('GET')}>Show saved plan</button>
       <p role="status">{message}</p>
+      {!data?.days.length && (
+        <div className="art-callout empty-state">
+          <img src="/empty.png" alt="Open cookbook on a blank page" />
+          <span>Your meal plan will appear here.</span>
+        </div>
+      )}
       {!!data?.days.length && (
         <>
           <label>Day

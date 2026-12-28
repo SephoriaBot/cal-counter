@@ -57,6 +57,18 @@ export default function Log({ id, password, target }: Props) {
       <h2>Food log</h2>
       <label>Date<input type="date" value={day} min={days[0]} max={days[13]} onChange={e => setDay(e.target.value)} /></label>
       <p><strong>{eaten}</strong> of {target || '?'} calories{target > 0 && (eaten >= target ? '. Target hit.' : `. ${target - eaten} to go.`)}</p>
+      {target > 0 && eaten >= target && (
+        <div className="art-callout celebration">
+          <img src="/target-hit.png" alt="Open cookbook with a gold star ribbon" />
+          <span>Daily target reached!</span>
+        </div>
+      )}
+      {entries.filter(e => e.day === day).length === 0 && (
+        <div className="art-callout empty-state">
+          <img src="/empty.png" alt="Open cookbook on a blank page" />
+          <span>Your page is waiting for its first entry.</span>
+        </div>
+      )}
 
       {entries.filter(e => e.day === day).map(e => (
         <div className="option" key={e.id}>
