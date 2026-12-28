@@ -1,0 +1,13 @@
+:root { --plum: #3d2245; --butter: #ffe58a; --leaf: #2f6b4f; --paper: #fbf9fd; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--plum); font: 17px/1.5 Figtree, system-ui, sans-serif; }
+main { max-width: 34rem; margin: 0 auto; padding: 1.25rem; }
+h1 { font: 400 2rem 'Young Serif', Georgia, serif; }
+.target { background: var(--butter); border-radius: 2rem 2rem 0.5rem 0.5rem; padding: 1.25rem; margin-bottom: 1.25rem; }
+.target strong { font: 400 3.5rem 'Young Serif', Georgia, serif; }
+.target p { margin: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+label { display: flex; flex-direction: column; justify-content: end; gap: 0.25rem; font-weight: 600; }
+input, select { width: 100%; min-height: 2.75rem; padding: 0.5rem; font: inherit; color: inherit; background: white; border: 2px solid #cdbfd3; border-radius: 0.5rem; }
+button { width: 100%; margin-top: 1.25rem; padding: 0.85rem; font: 600 1.1rem Figtree, sans-serif; color: white; background: var(--leaf); border: 0; border-radius: 0.6rem; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
