@@ -21,15 +21,15 @@ export default function Shop({ password, zip, store }: Props) {
     setMessage('Working…')
     try {
       let json = await call(getPrices ? 'POST' : 'GET')
-      if (json.run) {
-        setMessage('Checking Food Lion. This can take several minutes, so keep this page open.')
-        const extra = `&run=${json.run}&asked=${encodeURIComponent(json.asked.join('|'))}`
+      setItems(json.items)
+      if (json.pending) {
+        setMessage('Checking Food Lion. You can close the app, then tap Make list later.')
         do {
           await new Promise(done => setTimeout(done, 15000))
-          json = await call('GET', extra)
-        } while (json.waiting)
+          json = await call('GET', '&poll=1')
+        } while (json.pending)
+        setItems(json.items)
       }
-      setItems(json.items)
       setMessage('')
     } catch (e: any) {
       setMessage(e.message || 'Something went wrong.')

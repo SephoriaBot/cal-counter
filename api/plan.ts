@@ -2,10 +2,17 @@ import { createClient } from '@libsql/client/web'
 
 const API = 'https://api.spoonacular.com/recipes'
 
+function limitMessage() {
+  const reset = new Date()
+  reset.setUTCHours(24, 0, 0, 0)
+  const time = reset.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' })
+  return `Your daily limit is reached. Try again after ${time}.`
+}
+
 async function spoon(path: string, params: Record<string, string>) {
   const url = `${API}/${path}?${new URLSearchParams({ ...params, apiKey: process.env.SPOONACULAR_API_KEY! })}`
   const r = await fetch(url)
-  if (!r.ok) throw new Error(r.status === 402 ? 'Spoonacular daily limit reached. Try again tomorrow.' : 'Spoonacular request failed.')
+  if (!r.ok) throw new Error(r.status === 402 ? limitMessage() : 'Spoonacular request failed.')
   return r.json()
 }
 
