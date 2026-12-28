@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Plan from './Plan'
 import Shop from './Shop'
 import Log from './Log'
@@ -20,9 +20,16 @@ function recommend(p: Profile) {
   return Math.round((bmr * +p.activity + extra[p.focus]) / 50) * 50
 }
 
+// storage can be blocked (private browsing), so never let it crash the app
+const remember = {
+  get: () => { try { return localStorage.getItem('password') ?? '' } catch { return '' } },
+  set: (value: string) => { try { localStorage.setItem('password', value) } catch {} },
+  clear: () => { try { localStorage.removeItem('password') } catch {} },
+}
+
 export default function App() {
   const [p, setP] = useState<Profile>(start)
-  const [password, setPassword] = useState('')
+  const [password, setPassword] = useState(remember.get)
   const [loaded, setLoaded] = useState(false)
   const [message, setMessage] = useState('')
   const [id, setId] = useState(1)
@@ -41,13 +48,17 @@ export default function App() {
         headers: { 'x-app-password': password, 'content-type': 'application/json' },
         body: method === 'PUT' ? JSON.stringify(p) : undefined,
       })
-      if (res.status === 401) return setMessage('Wrong password.')
+      if (res.status === 401) {
+        remember.clear()
+        return setMessage('Wrong password.')
+      }
       if (!res.ok) throw new Error()
       if (method === 'GET') {
         const data = await res.json()
         setP({ ...start, ...data })
         setId(who)
         setLoaded(true)
+        remember.set(password)
         setMessage('')
       } else setMessage('Saved.')
     } catch {
@@ -56,6 +67,8 @@ export default function App() {
       setBusy(false)
     }
   }
+
+  useEffect(() => { if (password) call('GET') }, [])
 
   if (!loaded)
     return (
@@ -84,7 +97,7 @@ export default function App() {
 
   return (
     <main>
-      <h1>{p.name ? `${p.name}’s meal plan` : 'Meal plan'}</h1>
+      <h1>Tome</h1>
 
       <div className="grid people">
         {[1, 2].map(n => (
@@ -133,6 +146,7 @@ export default function App() {
       </label>
 
       <button disabled={busy} onClick={() => call('PUT')}>Save profile</button>
+      <button onClick={() => { remember.clear(); location.reload() }}>Forget password on this device</button>
       </div>
 
       <div hidden={tab !== 'Log'}>
