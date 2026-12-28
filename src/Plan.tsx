@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 type Data = {
-  days: { id: number; servings: number }[][]
+  days: { pick: number; options: { id: number; servings: number }[] }[][]
   recipes: { id: number; title: string; url: string; calories: number }[]
 }
 type Props = { id: number; password: string; calories: number; diet: string; weeks: string; avoid: string }
@@ -33,22 +33,46 @@ export default function Plan({ id, password, ...settings }: Props) {
     }
   }
 
+  async function choose(meal: number, pick: number) {
+    const next = structuredClone(data!)
+    next.days[day][meal].pick = pick
+    setData(next)
+    const res = await fetch(`/api/plan?id=${id}`, {
+      method: 'PUT',
+      headers: { 'x-app-password': password, 'content-type': 'application/json' },
+      body: JSON.stringify({ day, meal, pick }),
+    }).catch(() => null)
+    setMessage(res?.ok ? '' : 'Couldn’t save that choice. Try again.')
+  }
+
+  const find = (recipeId: number) => data!.recipes.find(r => r.id === recipeId)
   let total = 0
-  const meals = (data?.days[day] ?? []).map((m, i) => {
-    const recipe = data!.recipes.find(r => r.id === m.id)
-    if (!recipe) return null
-    total += recipe.calories * m.servings
+  const meals = (data?.days[day] ?? []).map((slot, i) => {
+    const chosen = slot.options[slot.pick]
+    total += (find(chosen.id)?.calories ?? 0) * chosen.servings
     return (
-      <li key={i}>
-        {['Breakfast', 'Lunch', 'Dinner'][i]}: <a href={recipe.url} target="_blank" rel="noreferrer">{recipe.title}</a>
-        <br />{m.servings} serving{m.servings > 1 ? 's' : ''}, {Math.round(recipe.calories * m.servings)} calories
-      </li>
+      <fieldset key={i}>
+        <legend>{['Breakfast', 'Lunch', 'Dinner'][i]}</legend>
+        {slot.options.map((o, n) => {
+          const recipe = find(o.id)
+          if (!recipe) return null
+          return (
+            <div className={n === slot.pick ? 'option picked' : 'option'} key={o.id}>
+              <label>
+                <input type="radio" name={`meal-${i}`} checked={n === slot.pick} onChange={() => choose(i, n)} />
+                <span>{recipe.title}<small>{o.servings} serving{o.servings > 1 ? 's' : ''}, {Math.round(recipe.calories * o.servings)} calories</small></span>
+              </label>
+              <a href={recipe.url} target="_blank" rel="noreferrer">Recipe</a>
+            </div>
+          )
+        })}
+      </fieldset>
     )
   })
 
   return (
     <section>
-      <h2>Meal Plan</h2>
+      <h2>Meal plan</h2>
       <button disabled={busy || !settings.calories} onClick={() => load('POST')}>Make a new plan</button>
       <button disabled={busy} onClick={() => load('GET')}>Show saved plan</button>
       <p role="status">{message}</p>
@@ -59,7 +83,7 @@ export default function Plan({ id, password, ...settings }: Props) {
               {data.days.map((_, i) => <option key={i} value={i}>Day {i + 1}</option>)}
             </select>
           </label>
-          <ul>{meals}</ul>
+          {meals}
           <p><strong>{Math.round(total)}</strong> of {settings.calories} calories</p>
         </>
       )}

@@ -25,8 +25,19 @@ export default async function handler(req: any, res: any) {
   try {
     const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN })
     await db.execute('CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
-    let days: { id: number; servings: number }[][] = []
+    let days: { pick: number; options: { id: number; servings: number }[] }[][] = []
     let recipes: ReturnType<typeof simplify>[] = []
+
+    if (req.method === 'PUT') {
+      const { day, meal, pick } = req.body ?? {}
+      const { rows } = await db.execute({ sql: 'SELECT data FROM plans WHERE id = ?', args: [id] })
+      const saved = rows[0] ? JSON.parse(String(rows[0].data)) : []
+      const slot = saved[day]?.[meal]
+      if (!slot?.options?.[pick]) return res.status(400).json({ error: 'Make a new plan first.' })
+      slot.pick = pick
+      await db.execute({ sql: 'UPDATE plans SET data = ? WHERE id = ?', args: [JSON.stringify(saved), id] })
+      return res.status(204).end()
+    }
 
     if (req.method === 'POST') {
       const calories = Number(req.body?.calories)
@@ -45,8 +56,8 @@ export default async function handler(req: any, res: any) {
       if (diet === 'High-protein') filters.minProtein = '20'
 
       const [breakfast, mains] = await Promise.all([
-        spoon('complexSearch', { ...filters, type: 'breakfast', number: '7' }),
-        spoon('complexSearch', { ...filters, type: 'main course', number: '14' }),
+        spoon('complexSearch', { ...filters, type: 'breakfast', number: '12' }),
+        spoon('complexSearch', { ...filters, type: 'main course', number: '24' }),
       ])
       const b = breakfast.results.map(simplify).filter((r: any) => r.calories > 0)
       const m = mains.results.map(simplify).filter((r: any) => r.calories > 0)
@@ -56,10 +67,14 @@ export default async function handler(req: any, res: any) {
         id: r.id,
         servings: Math.min(3, Math.max(1, Math.round((calories * share * 2) / r.calories) / 2)),
       })
+      const slot = (pool: any[], start: number, share: number) => ({
+        pick: 0,
+        options: [...new Set([0, 1, 2].map(k => pool[(start + k) % pool.length]))].map(r => meal(r, share)),
+      })
       days = Array.from({ length: weeks * 7 }, (_, i) => [
-        meal(b[i % b.length], 0.25),
-        meal(m[(i * 2) % m.length], 0.35),
-        meal(m[(i * 2 + 1) % m.length], 0.4),
+        slot(b, i * 3, 0.25),
+        slot(m, i * 6, 0.35),
+        slot(m, i * 6 + 3, 0.4),
       ])
       recipes = [...b, ...m]
       await db.execute({
@@ -70,7 +85,8 @@ export default async function handler(req: any, res: any) {
       const { rows } = await db.execute({ sql: 'SELECT data FROM plans WHERE id = ?', args: [id] })
       if (rows[0]) {
         days = JSON.parse(String(rows[0].data))
-        const ids = [...new Set(days.flat().map(x => x.id))].join(',')
+        if (!days[0]?.[0]?.options) return res.status(400).json({ error: 'This plan is from the old version. Make a new one.' })
+        const ids = [...new Set(days.flat().flatMap(x => x.options.map(o => o.id)))].join(',')
         recipes = (await spoon('informationBulk', { ids, includeNutrition: 'true' })).map(simplify)
       }
     }
