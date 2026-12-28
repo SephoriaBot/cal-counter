@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 type Entry = { id: number; day: string; name: string; calories: number }
 type Food = { name: string; per100: number; grams: number }
@@ -7,11 +7,11 @@ type Props = { id: number; password: string; target: number }
 const dayString = (ago: number) => {
   const d = new Date()
   d.setDate(d.getDate() - ago)
-  return d.toLocaleDateString('en-CA') // YYYY-MM-DD in your time zone
+  return d.toLocaleDateString('en-CA')
 }
 
 export default function Log({ id, password, target }: Props) {
-  const days = Array.from({ length: 14 }, (_, i) => dayString(13 - i))
+  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => dayString(13 - i)), [])
   const [day, setDay] = useState(dayString(0))
   const [entries, setEntries] = useState<Entry[]>([])
   const [query, setQuery] = useState('')
@@ -19,6 +19,9 @@ export default function Log({ id, password, target }: Props) {
   const [name, setName] = useState('')
   const [calories, setCalories] = useState('')
   const [message, setMessage] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [showForm, setShowForm] = useState(false)
 
   async function call(params: string, method = 'GET', body?: unknown) {
     try {
@@ -28,85 +31,162 @@ export default function Log({ id, password, target }: Props) {
         body: body ? JSON.stringify(body) : undefined,
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json.error)
+      if (!res.ok) throw new Error(json.error || 'Something went wrong.')
       setMessage('')
       return json
-    } catch (e: any) {
-      setMessage(e.message || 'Couldn’t reach the food log.')
+    } catch (e: unknown) {
+      setMessage(e instanceof Error ? e.message : 'Couldn’t reach the food log.')
+      return undefined
     }
   }
 
-  useEffect(() => { call('').then(rows => rows && setEntries(rows)) }, [])
+  useEffect(() => {
+    let active = true
+    call('').then(rows => { if (active && rows) setEntries(rows) })
+    return () => { active = false }
+  }, [])
 
   async function add() {
-    const rows = await call('', 'POST', { day, name, calories })
-    if (!rows) return
-    setEntries(rows)
-    setName('')
-    setCalories('')
-    setFoods([])
-    setQuery('')
+    if (!name.trim() || !Number.isFinite(Number(calories)) || Number(calories) <= 0) {
+      setMessage('Enter a food and a calorie amount greater than zero.')
+      return
+    }
+    setSaving(true)
+    const rows = await call('', 'POST', { day, name: name.trim(), calories: Number(calories) })
+    if (rows) {
+      setEntries(rows)
+      setName('')
+      setCalories('')
+      setFoods([])
+      setQuery('')
+      setShowForm(false)
+    }
+    setSaving(false)
   }
 
   const total = (d: string) => entries.filter(e => e.day === d).reduce((sum, e) => sum + e.calories, 0)
-  const top = Math.max(target, ...days.map(total), 1)
   const eaten = total(day)
+  const remaining = target - eaten
+  const progress = target > 0 ? Math.min(eaten / target, 1) : 0
+  const dayEntries = entries.filter(e => e.day === day)
+  const maxValue = Math.max(target, ...days.map(total), 1)
+  const hitTarget = target > 0 && eaten >= target
+
+  async function searchFoods() {
+    if (!query.trim()) return
+    setSearching(true)
+    const found = await call(`&search=${encodeURIComponent(query.trim())}`)
+    if (found) {
+      setFoods(found)
+      if (!found.length) setMessage('No foods found. Try another search or add it manually.')
+    }
+    setSearching(false)
+  }
+
+  async function removeEntry(entryId: number) {
+    const rows = await call(`&entry=${entryId}`, 'DELETE')
+    if (rows) setEntries(rows)
+  }
 
   return (
-    <section>
-      <h2>Food log</h2>
-      <label>Date<input type="date" value={day} min={days[0]} max={days[13]} onChange={e => setDay(e.target.value)} /></label>
-      <p><strong>{eaten}</strong> of {target || '?'} calories{target > 0 && (eaten >= target ? '. Target hit.' : `. ${target - eaten} to go.`)}</p>
-      {target > 0 && eaten >= target && (
-        <div className="art-callout celebration">
-          <img src="/target-hit.png" alt="Open cookbook with a gold star ribbon" />
-          <span>Daily target reached!</span>
+    <section className="food-log">
+      <div className="log-heading">
+        <div>
+          <p className="eyebrow">YOUR DAILY RECORD</p>
+          <h2>Food log</h2>
         </div>
-      )}
-      {entries.filter(e => e.day === day).length === 0 && (
-        <div className="art-callout empty-state">
-          <img src="/empty.png" alt="Open cookbook on a blank page" />
-          <span>Your page is waiting for its first entry.</span>
-        </div>
-      )}
-
-      {entries.filter(e => e.day === day).map(e => (
-        <div className="option" key={e.id}>
-          <span style={{ flex: 1 }}>{e.name}<small>{e.calories} calories</small></span>
-          <a href="#" onClick={async ev => { ev.preventDefault(); const rows = await call(`&entry=${e.id}`, 'DELETE'); if (rows) setEntries(rows) }}>Remove</a>
-        </div>
-      ))}
-
-      <label>Search foods<input value={query} onChange={e => setQuery(e.target.value)} placeholder="peanut butter" /></label>
-      <button disabled={!query.trim()} onClick={async () => {
-        const found = await call(`&search=${encodeURIComponent(query)}`)
-        if (found) { setFoods(found); if (!found.length) setMessage('No foods found.') }
-      }}>Search</button>
-      {foods.map((f, i) => (
-        <div className="option" key={i}>
-          <span style={{ flex: 1 }}>{f.name}<small>{Math.round(f.per100 * f.grams / 100)} calories in {f.grams} g</small></span>
-          <a href="#" onClick={ev => { ev.preventDefault(); setName(f.name); setCalories(String(Math.round(f.per100 * f.grams / 100))); setFoods([]) }}>Use</a>
-        </div>
-      ))}
-
-      <div className="grid">
-        <label>Food<input value={name} onChange={e => setName(e.target.value)} /></label>
-        <label>Calories you ate<input type="number" min="1" value={calories} onChange={e => setCalories(e.target.value)} /></label>
+        <label className="log-date">Day
+          <input type="date" value={day} min={days[0]} max={days[13]} onChange={e => setDay(e.target.value)} />
+        </label>
       </div>
-      <button onClick={add}>Add to log</button>
-      <p role="status">{message}</p>
 
-      <h2>Last 14 days</h2>
-      <svg viewBox="0 0 280 110" width="100%" role="img" aria-label="Calories per day compared with your target">
-        {days.map((d, i) => (
-          <rect key={d} x={i * 20 + 3} y={100 - total(d) / top * 90} width="14" height={total(d) / top * 90} fill={target && total(d) >= target ? '#f2c218' : '#c9c4b0'}>
-            <title>{d}: {total(d)} calories</title>
-          </rect>
-        ))}
-        {target > 0 && <line x1="0" x2="280" y1={100 - target / top * 90} y2={100 - target / top * 90} stroke="#1f1d17" strokeDasharray="4 3" />}
-        <line x1="0" x2="280" y1="100" y2="100" stroke="#e2ded0" />
-      </svg>
-      <small>Dashed line is your target. Yellow days hit it.</small>
+      <div className={`calorie-card${hitTarget ? ' is-complete' : ''}`}>
+        <div className="calorie-card-top">
+          <span className="calorie-caption">Calories consumed</span>
+          {hitTarget && <img className="goal-ribbon" src="/target-hit.png" alt="Daily calorie target reached" />}
+        </div>
+        <div className="calorie-number-row">
+          <strong className="calorie-number">{eaten.toLocaleString()}</strong>
+          <span className="calorie-of">/ {target > 0 ? target.toLocaleString() : '—'}</span>
+        </div>
+        <div className="calorie-track" role="progressbar" aria-label="Daily calorie target progress" aria-valuemin={0} aria-valuemax={target || 1} aria-valuenow={target > 0 ? Math.min(eaten, target) : 0}>
+          <span style={{ width: `${progress * 100}%` }} />
+        </div>
+        <p className="calorie-note">{target > 0 ? (hitTarget ? 'Daily target reached. Well done!' : `${remaining.toLocaleString()} calories remaining`) : 'Set a daily target in your profile to track progress.'}</p>
+      </div>
+
+      <div className="log-section-heading">
+        <h3>{dayEntries.length ? 'Today’s entries' : 'Your entries'}</h3>
+        <span>{dayEntries.length} {dayEntries.length === 1 ? 'item' : 'items'}</span>
+      </div>
+
+      {dayEntries.length ? (
+        <div className="food-entry-list">
+          {dayEntries.map(entry => (
+            <div className="food-entry" key={entry.id}>
+              <div className="food-entry-mark" aria-hidden="true">✦</div>
+              <div className="food-entry-info"><strong>{entry.name}</strong><small>{entry.calories.toLocaleString()} calories</small></div>
+              <button className="text-button" type="button" onClick={() => removeEntry(entry.id)} aria-label={`Remove ${entry.name}`}>Remove</button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="log-empty-state">
+          <img src="/empty.png" alt="An open cookbook with a blank page" />
+          <p>No food logged for this day yet.</p>
+          <span>Add your first entry below.</span>
+        </div>
+      )}
+
+      <div className="add-food-panel">
+        <div className="log-section-heading add-food-heading">
+          <div><p className="eyebrow">BUILD YOUR DAILY RECORD</p><h3>Add food</h3></div>
+          <button className="subtle-button" type="button" onClick={() => setShowForm(v => !v)} aria-expanded={showForm}>{showForm ? 'Close' : '+ Add manually'}</button>
+        </div>
+        <div className="food-search-row">
+          <label className="search-label">Find a food<input value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') searchFoods() }} placeholder="Try oatmeal or peanut butter" /></label>
+          <button className="search-button" type="button" disabled={!query.trim() || searching} onClick={searchFoods}>{searching ? 'Searching…' : 'Search'}</button>
+        </div>
+
+        {foods.length > 0 && <div className="food-results" aria-label="Food search results">
+          {foods.map((food, index) => {
+            const amount = Math.round(food.per100 * food.grams / 100)
+            return <div className="food-result" key={`${food.name}-${index}`}>
+              <div className="food-entry-info"><strong>{food.name}</strong><small>{amount} calories · {food.grams} g</small></div>
+              <button className="text-button" type="button" onClick={() => { setName(food.name); setCalories(String(amount)); setFoods([]); setShowForm(true) }}>Select</button>
+            </div>
+          })}
+        </div>}
+
+        {showForm && <div className="manual-food-form">
+          <div className="grid">
+            <label>Food name<input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Greek yogurt" /></label>
+            <label>Calories<input type="number" inputMode="numeric" min="1" step="1" value={calories} onChange={e => setCalories(e.target.value)} placeholder=" e.g. 150" /></label>
+          </div>
+          <button className="add-entry-button" type="button" disabled={saving || !name.trim() || !calories || Number(calories) <= 0} onClick={add}>{saving ? 'Adding…' : 'Add to food log'}</button>
+        </div>}
+      </div>
+
+      {message && <p className="log-message" role="status">{message}</p>}
+
+      <div className="history-panel">
+        <div className="log-section-heading"><div><p className="eyebrow">A LOOK BACK</p><h3>Last 14 days</h3></div><span>Daily calories</span></div>
+        <div className="history-chart-wrap">
+          <svg className="history-chart" viewBox="0 0 280 118" role="img" aria-label="Bar chart of calories consumed over the last 14 days">
+            {target > 0 && <line x1="0" x2="280" y1={100 - target / maxValue * 88} y2={100 - target / maxValue * 88} stroke="#8d7950" strokeDasharray="4 3" strokeWidth="1.5" />}
+            {days.map((d, i) => {
+              const value = total(d)
+              const height = value ? Math.max(3, value / maxValue * 88) : 0
+              return <g key={d}>
+                <rect x={i * 20 + 3} y={100 - height} width="14" height={height} rx="3" fill={target > 0 && value >= target ? '#d4a92e' : '#c9c4b0'} />
+                <title>{d}: {value} calories</title>
+              </g>
+            })}
+            <line x1="0" x2="280" y1="101" y2="101" stroke="#e2ded0" />
+          </svg>
+        </div>
+        <div className="chart-legend"><span><i className="legend-dot logged" /> Calories logged</span>{target > 0 && <span><i className="legend-line" /> Daily target</span>}</div>
+      </div>
     </section>
   )
 }
