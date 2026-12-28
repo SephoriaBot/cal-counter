@@ -78,6 +78,10 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [message, setMessage] = useState('')
   const [id, setId] = useState(1)
+const [names, setNames] = useState<Record<number, string>>({
+  1: 'Person 1',
+  2: 'Person 2',
+})
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState('Log')
 
@@ -110,7 +114,27 @@ export default function App() {
         const data = await res.json()
 
         setP({ ...start, ...data })
-        setId(who)
+setNames(prev => ({
+  ...prev,
+  [who]: data.name?.trim() || `Person ${who}`,
+}))
+setId(who)
+
+const other = who === 1 ? 2 : 1
+
+fetch(`/api/profile?id=${other}`, {
+  headers: { 'x-app-password': password },
+})
+  .then(res => res.ok ? res.json() : null)
+  .then(otherData => {
+    if (otherData) {
+      setNames(prev => ({
+        ...prev,
+        [other]: otherData.name?.trim() || `Person ${other}`,
+      }))
+    }
+  })
+  .catch(() => {})
         setLoaded(true)
         remember.set(password)
         setMessage('')
@@ -213,7 +237,7 @@ export default function App() {
             disabled={busy}
             onClick={() => id !== n && call('GET', n)}
           >
-            Person {n}
+            {names[n] || `Person ${n}`}
           </button>
         ))}
       </div>
@@ -299,7 +323,10 @@ export default function App() {
                 <input
                   value={p.name}
                   maxLength={30}
-                  onChange={set('name')}
+                  onChange={e => {
+  setP({ ...p, name: e.target.value })
+  setNames(prev => ({ ...prev, [id]: e.target.value }))
+}}
                   placeholder="Your name"
                 />
               </label>
