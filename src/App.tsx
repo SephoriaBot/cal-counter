@@ -134,12 +134,8 @@ export default function App() {
     return (
       <main className="login-page">
         <header className="brand">
-          <img src="/app-icon.png" alt="" />
-          <div>
-            <h1>Tome</h1>
-            <p>Your personal food journal</p>
-          </div>
-        </header>
+  <img src="/tome-logo.png" alt="Tome" className="brand-logo" />
+</header>
 
         <section className="login-card">
           <h2>Welcome back</h2>
@@ -206,12 +202,8 @@ export default function App() {
   return (
     <main>
       <header className="brand">
-        <img src="/app-icon.png" alt="" />
-        <div>
-          <h1>Tome</h1>
-          <p>Your personal food journal</p>
-        </div>
-      </header>
+  <img src="/tome-logo.png" alt="Tome" className="brand-logo" />
+</header>
 
       <div className="grid people">
         {[1, 2].map(n => (
