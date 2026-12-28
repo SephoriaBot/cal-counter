@@ -134,7 +134,7 @@ export default function App() {
     return (
       <main className="login-page">
         <header className="brand">
-  <img src="/tome-logo.png" alt="Tome" className="brand-logo" />
+  <img src="/tome-logo.webp" alt="Tome" className="brand-logo" />
 </header>
 
         <section className="login-card">
@@ -202,7 +202,7 @@ export default function App() {
   return (
     <main>
       <header className="brand">
-  <img src="/tome-logo.png" alt="Tome" className="brand-logo" />
+  <img src="/tome-logo.webp" alt="Tome" className="brand-logo" />
 </header>
 
       <div className="grid people">
