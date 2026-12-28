@@ -73,7 +73,7 @@ export default function App() {
   if (!loaded)
     return (
       <main>
-        <h1 className="brand"><img src="/app-icon.png" alt="" />Tome</h1>
+        <h1>Tome</h1>
         <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} /></label>
         <button onClick={() => call('GET')}>Open</button>
         <p role="status">{message}</p>
@@ -97,7 +97,10 @@ export default function App() {
 
   return (
     <main>
-      <h1 className="brand"><img src="/app-icon.png" alt="" />Tome</h1>
+      <header className="brand">
+        <img src="/app-icon.png" alt="" />
+        <div><h1>Tome</h1><p>Your personal food journal</p></div>
+      </header>
 
       <div className="grid people">
         {[1, 2].map(n => (
@@ -107,16 +110,16 @@ export default function App() {
 
       <p role="status">{message}</p>
 
-      <nav>
-        {['Log', 'Meals', 'Shop', 'Profile'].map(t => (
+      <nav aria-label="Main navigation">
+        {[['Log', '/log.png'], ['Meals', '/meals.png'], ['Shop', '/shop.png'], ['Profile', '/profile.png']].map(([t, art]) => (
           <button className="tab-button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            <img src={`/${t.toLowerCase()}.png`} alt="" />
+            <img src={art} alt="" />
             <span>{t}</span>
           </button>
         ))}
       </nav>
 
-      <div hidden={tab !== 'Profile'}>
+      <div className="page-panel" hidden={tab !== 'Profile'}>
       <section className="target">
         {calories ? (
           <>
@@ -152,13 +155,13 @@ export default function App() {
       <button onClick={() => { remember.clear(); location.reload() }}>Forget password on this device</button>
       </div>
 
-      <div hidden={tab !== 'Log'}>
+      <div className="page-panel" hidden={tab !== 'Log'}>
         <Log key={`log-${id}`} id={id} password={password} target={calories} />
       </div>
-      <div hidden={tab !== 'Meals'}>
+      <div className="page-panel" hidden={tab !== 'Meals'}>
         <Plan key={id} id={id} password={password} calories={calories} diet={p.diet} weeks={p.weeks} avoid={p.avoid} />
       </div>
-      <div hidden={tab !== 'Shop'}>
+      <div className="page-panel" hidden={tab !== 'Shop'}>
         <Shop password={password} zip={p.zip} store={p.store} />
       </div>
     </main>
