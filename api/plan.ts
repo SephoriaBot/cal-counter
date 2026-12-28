@@ -2,6 +2,11 @@ import { createClient } from '@libsql/client/web'
 
 const API = 'https://api.spoonacular.com/recipes'
 
+async function detail(r: Response) {
+  const body: any = await r.json().catch(() => ({}))
+  return `Spoonacular says: ${body.message ?? r.status} (points used: ${r.headers.get('x-api-quota-used') ?? '?'}, left: ${r.headers.get('x-api-quota-left') ?? '?'}, key ends in ${process.env.SPOONACULAR_API_KEY?.trim().slice(-4) ?? 'none'})`
+}
+
 function limitMessage() {
   const reset = new Date()
   reset.setUTCHours(24, 0, 0, 0)
@@ -12,7 +17,7 @@ function limitMessage() {
 async function spoon(path: string, params: Record<string, string>) {
   const url = `${API}/${path}?${new URLSearchParams({ ...params, apiKey: process.env.SPOONACULAR_API_KEY! })}`
   const r = await fetch(url)
-  if (!r.ok) throw new Error(r.status === 402 ? limitMessage() : 'Spoonacular request failed.')
+  if (!r.ok) throw new Error(r.status === 402 ? `${limitMessage()} ${await detail(r)}` : await detail(r))
   return r.json()
 }
 

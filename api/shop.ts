@@ -4,6 +4,11 @@ const ACTOR = 'alduinxx~stop-shop-food-lion-giant-hannaford-scraper'
 const SKIP = ['water', 'salt', 'pepper', 'salt and pepper']
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
+async function detail(r: Response) {
+  const body: any = await r.json().catch(() => ({}))
+  return `Spoonacular says: ${body.message ?? r.status} (points used: ${r.headers.get('x-api-quota-used') ?? '?'}, left: ${r.headers.get('x-api-quota-left') ?? '?'}, key ends in ${process.env.SPOONACULAR_API_KEY?.trim().slice(-4) ?? 'none'})`
+}
+
 function limitMessage() {
   const reset = new Date()
   reset.setUTCHours(24, 0, 0, 0)
@@ -13,7 +18,7 @@ function limitMessage() {
 
 async function getJson(url: string, init?: RequestInit) {
   const r = await fetch(url, init)
-  if (r.status === 402 && url.includes('spoonacular')) throw new Error(limitMessage())
+  if (r.status === 402 && url.includes('spoonacular')) throw new Error(`${limitMessage()} ${await detail(r)}`)
   if (!r.ok) throw new Error(`Lookup failed (${new URL(url).hostname}, ${r.status}).`)
   return r.json()
 }
