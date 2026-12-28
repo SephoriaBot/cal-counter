@@ -174,17 +174,17 @@ export default function App() {
     splits[p.diet] ?? [0.2, 0.5, 0.3]
 
   const number = (key: keyof Profile, label: string) => (
-    <label className="profile-field">
-      {label}
-      <input
-        type="number"
-        inputMode="numeric"
-        min="0"
-        value={p[key]}
-        onChange={set(key)}
-      />
-    </label>
-  )
+  <label className="profile-field">
+    {label}
+    <input
+      type="number"
+      inputMode="numeric"
+      value={p[key]}
+      onChange={set(key)}
+      onFocus={e => e.currentTarget.select()}
+    />
+  </label>
+)
 
   const pick = (
     key: keyof Profile,
