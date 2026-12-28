@@ -10,7 +10,7 @@ export default function Shop({ password, zip, store }: Props) {
   const [busy, setBusy] = useState(false)
 
   async function call(method: 'GET' | 'POST', extra = '') {
-    const res = await fetch(`/api/shop?zip=${zip}&week=${week}${extra}`, { method, headers: { 'x-app-password': password } })
+    const res = await fetch(`/api/shop?zip=${zip}&week=${week}&store=${encodeURIComponent(store)}${extra}`, { method, headers: { 'x-app-password': password } })
     const json = await res.json()
     if (!res.ok) throw new Error(json.error)
     return json
@@ -23,7 +23,7 @@ export default function Shop({ password, zip, store }: Props) {
       let json = await call(getPrices ? 'POST' : 'GET')
       setItems(json.items)
       if (json.pending) {
-        setMessage('Checking Food Lion. You can close the app, then tap Make list later.')
+        setMessage(`Checking ${store}. You can close the app, then tap Make list later.`)
         do {
           await new Promise(done => setTimeout(done, 15000))
           json = await call('GET', '&poll=1')
@@ -49,8 +49,7 @@ export default function Shop({ password, zip, store }: Props) {
         </select>
       </label>
       <button disabled={busy} onClick={() => load(false)}>Make list</button>
-      <button disabled={busy || store !== 'Food Lion'} onClick={() => load(true)}>Get Food Lion prices</button>
-      {store !== 'Food Lion' && <p>Aldi prices aren’t added yet.</p>}
+      <button disabled={busy} onClick={() => load(true)}>Get {store} prices</button>
       <p role="status">{message}</p>
       {items.map(i => (
         <div className="option" key={i.name}>

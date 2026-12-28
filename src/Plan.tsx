@@ -12,11 +12,11 @@ export default function Plan({ id, password, ...settings }: Props) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function load(method: 'GET' | 'POST') {
+  async function load(method: 'GET' | 'POST', at = day) {
     setBusy(true)
     setMessage(method === 'POST' ? 'Building your plan…' : 'Opening your plan…')
     try {
-      const res = await fetch(`/api/plan?id=${id}`, {
+      const res = await fetch(`/api/plan?id=${id}&day=${at}`, {
         method,
         headers: { 'x-app-password': password, 'content-type': 'application/json' },
         body: method === 'POST' ? JSON.stringify(settings) : undefined,
@@ -24,7 +24,7 @@ export default function Plan({ id, password, ...settings }: Props) {
       const json = await res.json()
       if (!res.ok) throw new Error(json.error)
       setData(json)
-      setDay(0)
+      setDay(method === 'POST' ? 0 : at)
       setMessage(json.days.length ? '' : 'No saved plan yet.')
     } catch (e: any) {
       setMessage(e.message || 'Couldn’t load the plan.')
@@ -79,7 +79,12 @@ export default function Plan({ id, password, ...settings }: Props) {
       {!!data?.days.length && (
         <>
           <label>Day
-            <select value={day} onChange={e => setDay(+e.target.value)}>
+            <select value={day} disabled={busy} onChange={e => {
+              const next = +e.target.value
+              const have = data.days[next].every(s => s.options.every(o => data.recipes.some(r => r.id === o.id)))
+              if (have) setDay(next)
+              else load('GET', next)
+            }}>
               {data.days.map((_, i) => <option key={i} value={i}>Day {i + 1}</option>)}
             </select>
           </label>
