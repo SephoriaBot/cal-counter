@@ -30,6 +30,20 @@ const apify = (path: string, body?: unknown) =>
     body: body ? JSON.stringify(body) : undefined,
   })
 
+const RUNNING = ['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING']
+
+// cheapest product whose name has every word of the ingredient
+async function savePrice(db: any, key: string, name: string, products: { name: string; size: string; price: number }[]) {
+  const words = name.split(' ').map(w => w.replace(/e?s$/, ''))
+  const match = products
+    .filter(p => p.price > 0 && words.every(w => String(p.name).toLowerCase().includes(w)))
+    .sort((a, b) => a.price - b.price)[0]
+  await db.execute({
+    sql: 'INSERT OR REPLACE INTO prices (key, data, saved) VALUES (?, ?, ?)',
+    args: [key, match ? JSON.stringify({ product: match.name, size: match.size, price: match.price }) : null, Date.now()],
+  })
+}
+
 export default async function handler(req: any, res: any) {
   const password = process.env.APP_PASSWORD
   if (!password || req.headers['x-app-password'] !== password) return res.status(401).end()
@@ -44,7 +58,20 @@ export default async function handler(req: any, res: any) {
 
     // collect a saved search first, so prices are kept even if Spoonacular is at its limit
     let pending = false
-    const saved = (await db.execute({ sql: 'SELECT run, asked FROM runs WHERE zip = ?', args: [zip] })).rows[0]
+    const aldi = req.query.store === 'Aldi'
+    const prefix = aldi ? `aldi|${zip}|` : `${zip}|`
+    await db.execute('CREATE TABLE IF NOT EXISTS aldi_runs (zip TEXT, name TEXT, run TEXT, PRIMARY KEY (zip, name))')
+    const jobs = aldi ? (await db.execute({ sql: 'SELECT name, run FROM aldi_runs WHERE zip = ?', args: [zip] })).rows : []
+    for (const job of jobs) {
+      const { data: run } = await apify(`actor-runs/${job.run}`)
+      if (RUNNING.includes(run.status)) { pending = true; continue }
+      const products = await apify(`datasets/${run.defaultDatasetId}/items`)
+      if (run.status === 'SUCCEEDED' || products.length)
+        await savePrice(db, prefix + job.name, String(job.name),
+          products.map((p: any) => ({ name: p.title, size: p.unit, price: p.priceValue })))
+      await db.execute({ sql: 'DELETE FROM aldi_runs WHERE zip = ? AND name = ?', args: [zip, job.name] })
+    }
+    const saved = aldi ? undefined : (await db.execute({ sql: 'SELECT run, asked FROM runs WHERE zip = ?', args: [zip] })).rows[0]
     if (saved) {
       const { data: run } = await apify(`actor-runs/${saved.run}`)
       pending = ['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING'].includes(run.status)
@@ -54,16 +81,8 @@ export default async function handler(req: any, res: any) {
           await db.execute({ sql: 'DELETE FROM runs WHERE zip = ?', args: [zip] })
           throw new Error('The price lookup failed. Check the run in Apify.')
         }
-        for (const name of JSON.parse(String(saved.asked)) as string[]) {
-          const words = name.split(' ').map(w => w.replace(/e?s$/, ''))
-          const match = products
-            .filter((p: any) => p.price > 0 && words.every(w => String(p.name).toLowerCase().includes(w)))
-            .sort((a: any, b: any) => a.price - b.price)[0]
-          await db.execute({
-            sql: 'INSERT OR REPLACE INTO prices (key, data, saved) VALUES (?, ?, ?)',
-            args: [`${zip}|${name}`, match ? JSON.stringify({ product: match.name, size: match.size, price: match.price }) : null, Date.now()],
-          })
-        }
+        for (const name of JSON.parse(String(saved.asked)) as string[])
+          await savePrice(db, prefix + name, name, products)
         await db.execute({ sql: 'DELETE FROM runs WHERE zip = ?', args: [zip] })
       }
     }
@@ -93,9 +112,20 @@ export default async function handler(req: any, res: any) {
 
     const cache = await db.execute({ sql: 'SELECT key, data FROM prices WHERE saved > ?', args: [Date.now() - WEEK] })
     const prices = new Map(cache.rows.map(r => [String(r.key), r.data ? JSON.parse(String(r.data)) : null]))
-    const missing = [...items.keys()].filter(n => !prices.has(`${zip}|${n}`)).slice(0, 40)
+    const missing = [...items.keys()].filter(n => !prices.has(prefix + n)).slice(0, 40)
 
-    if (req.method === 'POST' && !pending && missing.length) {
+    if (req.method === 'POST' && !pending && aldi) {
+      // Aldi searches one item per run, so do 8 per tap
+      for (const name of missing.slice(0, 8)) {
+        const run = await apify('acts/blackfalcondata~aldi-us-scraper/runs?timeout=600&memory=512&maxTotalChargeUsd=0.05', {
+          query: name, location: zip, maxResults: 5,
+        })
+        await db.execute({ sql: 'INSERT OR REPLACE INTO aldi_runs (zip, name, run) VALUES (?, ?, ?)', args: [zip, name, run.data.id] })
+        pending = true
+      }
+    }
+
+    if (req.method === 'POST' && !pending && !aldi && missing.length) {
       const run = await apify(`acts/${ACTOR}/runs?timeout=900&maxTotalChargeUsd=1.1`, {
         banners: ['foodlion'], zipCode: zip, keywords: missing, maxProducts: Math.min(200, missing.length * 5),
       })
@@ -111,7 +141,7 @@ export default async function handler(req: any, res: any) {
       items: [...items].sort().map(([name, units]) => ({
         name,
         amount: Object.entries(units).map(([u, a]) => `${Math.round(a * 10) / 10} ${u}`.trim()).join(' + '),
-        price: prices.get(`${zip}|${name}`),
+        price: prices.get(prefix + name),
       })),
     })
   } catch (e: any) {

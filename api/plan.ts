@@ -99,7 +99,9 @@ export default async function handler(req: any, res: any) {
       if (rows[0]) {
         days = JSON.parse(String(rows[0].data))
         if (!days[0]?.[0]?.options) return res.status(400).json({ error: 'This plan is from the old version. Make a new one.' })
-        const ids = [...new Set(days.flat().flatMap(x => x.options.map(o => o.id)))]
+        // only the day on screen, to save Spoonacular points
+        const shown = days[Number(req.query.day) || 0] ?? days[0]
+        const ids = [...new Set(shown.flatMap(x => x.options.map(o => o.id)))]
         recipes = (await getRecipes(db, ids, list => spoon('informationBulk', { ids: list, includeNutrition: 'true' }))).map(simplify)
       }
     }
