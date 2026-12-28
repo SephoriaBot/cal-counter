@@ -997,21 +997,21 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
   }
 }
 
-/* Tome logo sizing override */
+/* Tome logo — final sizing fix */
 .brand {
   display: flex !important;
-  width: 100% !important;
-  max-width: none !important;
+  width: 100%;
+  max-width: none;
+  align-items: center;
   justify-content: flex-start;
   overflow: visible;
 }
 
 .brand .brand-logo {
   display: block !important;
+  flex: 0 1 420px !important;
   width: 420px !important;
-  max-width: 90vw !important;
-  min-width: 0;
+  max-width: 100% !important;
   height: auto !important;
-  flex-shrink: 0;
   object-fit: contain;
 }
