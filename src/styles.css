@@ -477,3 +477,261 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
     font-size: 1.75rem;
   }
 }
+
+
+/* ================= SHOP / MARKET PAGE ================= */
+
+.shop-page {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1rem 0 2.5rem;
+  min-width: 0;
+}
+
+.shop-heading {
+  margin-bottom: 1.5rem;
+}
+
+.shop-eyebrow {
+  display: block;
+  margin-bottom: .45rem;
+  color: #9a7654;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
+.shop-heading h2 {
+  margin: 0;
+  color: #49352a;
+  font-family: Georgia, serif;
+  font-size: clamp(1.8rem, 6vw, 2.5rem);
+  font-weight: 500;
+}
+
+.shop-heading p {
+  margin: .45rem 0 0;
+  color: #88766a;
+  font-size: .95rem;
+}
+
+.shop-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: .9rem 1rem;
+  border-radius: 13px;
+  background: #f7eee3;
+}
+
+.shop-controls label {
+  color: #654a37;
+  font-weight: 700;
+}
+
+.shop-controls select {
+  max-width: 55%;
+  min-height: 40px;
+  padding: .4rem .7rem;
+  border: 1px solid #ddc9b5;
+  border-radius: 9px;
+  background: #fffaf4;
+  color: #513b2d;
+  font: inherit;
+}
+
+.shop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin-bottom: 1.25rem;
+}
+
+.shop-actions button {
+  min-height: 44px;
+  padding: .7rem 1.1rem;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.shop-primary-button {
+  border: 1px solid #9b6846;
+  background: #9b6846;
+  color: #fffaf2;
+}
+
+.shop-secondary-button {
+  border: 1px solid #dfcdbb;
+  background: #fffaf3;
+  color: #654a37;
+}
+
+.shop-actions button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.shop-status {
+  padding: .7rem .9rem;
+  border-radius: 10px;
+  background: #f7eee3;
+  color: #77583e;
+  font-size: .88rem;
+}
+
+.shop-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5rem 1rem 2rem;
+  border: 1px dashed #ddc9b5;
+  border-radius: 18px;
+  background: #fffaf4;
+  text-align: center;
+}
+
+.shop-empty-state img {
+  width: min(7.5rem, 38%);
+  max-height: 7rem;
+  object-fit: contain;
+}
+
+.shop-empty-state h3 {
+  margin: .8rem 0 .25rem;
+  color: #513b2d;
+  font-family: Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.shop-empty-state p {
+  margin: 0;
+  color: #89776a;
+  font-size: .9rem;
+}
+
+.shop-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1.5rem 0 .75rem;
+  padding-bottom: .75rem;
+  border-bottom: 1px solid #dfcdbb;
+}
+
+.shop-list-header div {
+  display: grid;
+  gap: .25rem;
+}
+
+.shop-list-header div span,
+.shop-list-header > span {
+  color: #9a7654;
+  font-size: .65rem;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+
+.shop-list-header strong {
+  color: #513b2d;
+  font-family: Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+
+.shop-items {
+  display: grid;
+  gap: .6rem;
+}
+
+.shop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .9rem 1rem;
+  border: 1px solid #e5d5c5;
+  border-radius: 12px;
+  background: #fffdf9;
+}
+
+.shop-item-copy {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+}
+
+.shop-item-copy strong {
+  color: #49372b;
+  font-size: .95rem;
+  overflow-wrap: anywhere;
+}
+
+.shop-item-copy > span {
+  color: #765f4e;
+  font-size: .85rem;
+}
+
+.shop-item-copy small {
+  color: #9a8575;
+  font-size: .77rem;
+}
+
+.shop-item-number {
+  flex: 0 0 auto;
+  color: #b69a7c;
+  font-family: Georgia, serif;
+  font-size: 1rem;
+}
+
+.shop-total-card {
+  margin-top: 1.25rem;
+  padding: 1.2rem;
+  border: 1px solid #d9c2a8;
+  border-radius: 16px;
+  background: #f4e9dc;
+  text-align: center;
+}
+
+.shop-total-card > span {
+  display: block;
+  margin-bottom: .4rem;
+  color: #8b6b4e;
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+
+.shop-total-card strong {
+  display: block;
+  color: #523b2b;
+  font-family: Georgia, serif;
+  font-size: 2rem;
+}
+
+.shop-total-card p {
+  margin: .35rem 0 0;
+  color: #8b796b;
+  font-size: .8rem;
+}
+
+@media (max-width: 520px) {
+  .shop-page {
+    padding: .65rem 0 2rem;
+  }
+
+  .shop-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .shop-actions button {
+    width: 100%;
+  }
+}
