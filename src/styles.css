@@ -1001,13 +1001,14 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
 .brand {
   display: flex;
   align-items: center;
+  width: 100%;
   margin-bottom: 1.25rem;
 }
 
 .brand-logo {
   display: block;
-  width: 150px;
-  max-width: 55%;
+  width: 240px;
+  max-width: 85%;
   height: auto;
   object-fit: contain;
 }
