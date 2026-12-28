@@ -38,7 +38,7 @@ p { overflow-wrap: anywhere; }
 section { margin-top: 0; }
 section h2 ~ h2 { margin-top: 2rem; }
 .brand { display: flex; align-items: center; gap: .75rem; margin: 0 0 1.1rem; }
-.brand img { width: 2.8rem; height: 2.8rem; flex: 0 0 auto; border-radius: 10px; object-fit: contain; }
+.brand img { width: 2.25rem; height: 2.25rem; flex: 0 0 auto; border-radius: 10px; object-fit: contain; }
 .brand p { margin: .1rem 0 0; color: var(--muted); font-size: .85rem; }
 
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
@@ -87,13 +87,14 @@ nav .tab-button {
   border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent;
   font-size: clamp(.72rem, 2.8vw, .84rem);
 }
-nav .tab-button img { display: block; width: clamp(2.8rem, 13vw, 3.65rem); height: clamp(2.8rem, 13vw, 3.65rem); max-width: 100%; object-fit: contain; transition: transform .2s ease; }
+nav .tab-button img { display: block; width: clamp(2rem, 8vw, 2.6rem); height: clamp(2rem, 8vw, 2.6rem); max-width: 100%; object-fit: contain; transition: transform .2s ease; }
 nav .tab-button:hover img { transform: translateY(-2px); }
 nav .tab-button span { line-height: 1.2; }
 nav .tab-button[aria-pressed='true'] { border-bottom-color: var(--yellow); background: linear-gradient(to top, rgb(242 194 24 / 9%), transparent 65%); }
 .page-panel:not([hidden]) { animation: panel-in .24s ease both; }
 @keyframes panel-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+img { max-width: 100%; }
 svg { display: block; max-width: 100%; height: auto; }
 
 @media (min-width: 600px) {
