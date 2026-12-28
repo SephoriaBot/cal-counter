@@ -57,7 +57,7 @@ export default function App() {
   if (!loaded)
     return (
       <main>
-        <h1>Meal plan</h1>
+        <h1>Tome</h1>
         <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} /></label>
         <button onClick={() => call('GET')}>Open</button>
         <p role="status">{message}</p>

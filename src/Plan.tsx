@@ -48,7 +48,7 @@ export default function Plan({ id, password, ...settings }: Props) {
 
   return (
     <section>
-      <h2>Tome</h2>
+      <h2>Meal Plan</h2>
       <button disabled={busy || !settings.calories} onClick={() => load('POST')}>Make a new plan</button>
       <button disabled={busy} onClick={() => load('GET')}>Show saved plan</button>
       <p role="status">{message}</p>
