@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 const start = {
-  sex: 'female', age: '', feet: '', inches: '', pounds: '', activity: '1.375',
+  name: '', sex: 'female', age: '', feet: '', inches: '', pounds: '', activity: '1.375',
   focus: 'gain', diet: 'Anything', weeks: '1', store: 'Food Lion', zip: '', override: '',
 }
 type Profile = typeof start
@@ -22,14 +22,17 @@ export default function App() {
   const [password, setPassword] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [message, setMessage] = useState('')
+  const [id, setId] = useState(1)
+  const [busy, setBusy] = useState(false)
 
   const set = (key: keyof Profile) => (e: { target: { value: string } }) =>
     setP({ ...p, [key]: e.target.value })
 
-  async function call(method: 'GET' | 'PUT') {
+  async function call(method: 'GET' | 'PUT', who = id) {
+    setBusy(true)
     setMessage(method === 'GET' ? 'Opening…' : 'Saving…')
     try {
-      const res = await fetch('/api/profile', {
+      const res = await fetch(`/api/profile?id=${who}`, {
         method,
         headers: { 'x-app-password': password, 'content-type': 'application/json' },
         body: method === 'PUT' ? JSON.stringify(p) : undefined,
@@ -38,12 +41,15 @@ export default function App() {
       if (!res.ok) throw new Error()
       if (method === 'GET') {
         const data = await res.json()
-        if (data) setP({ ...start, ...data })
+        setP({ ...start, ...data })
+        setId(who)
         setLoaded(true)
         setMessage('')
       } else setMessage('Saved.')
     } catch {
       setMessage('Couldn’t reach your database. Check the Vercel settings and try again.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -74,7 +80,13 @@ export default function App() {
 
   return (
     <main>
-      <h1>Your profile</h1>
+      <h1>{p.name ? `${p.name}’s profile` : 'Your profile'}</h1>
+
+      <div className="grid people">
+        {[1, 2].map(n => (
+          <button key={n} aria-pressed={id === n} disabled={busy} onClick={() => id !== n && call('GET', n)}>Person {n}</button>
+        ))}
+      </div>
 
       <section className="target">
         {calories ? (
@@ -86,6 +98,7 @@ export default function App() {
       </section>
 
       <div className="grid">
+        <label>Name<input value={p.name} maxLength={30} onChange={set('name')} /></label>
         {pick('sex', 'Sex', [['female', 'Female'], ['male', 'Male']])}
         {number('age', 'Age')}
         {number('feet', 'Height (ft)')}
@@ -102,7 +115,7 @@ export default function App() {
         </label>
       </div>
 
-      <button onClick={() => call('PUT')}>Save profile</button>
+      <button disabled={busy} onClick={() => call('PUT')}>Save profile</button>
       <p role="status">{message}</p>
     </main>
   )

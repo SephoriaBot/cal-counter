@@ -11,3 +11,6 @@ label { display: flex; flex-direction: column; justify-content: end; gap: 0.25re
 input, select { width: 100%; min-height: 2.75rem; padding: 0.5rem; font: inherit; color: inherit; background: white; border: 2px solid #cdbfd3; border-radius: 0.5rem; }
 button { width: 100%; margin-top: 1.25rem; padding: 0.85rem; font: 600 1.1rem Figtree, sans-serif; color: white; background: var(--leaf); border: 0; border-radius: 0.6rem; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+.people { margin-bottom: 1rem; }
+.people button { margin: 0; color: var(--plum); background: white; border: 2px solid var(--leaf); }
+.people button[aria-pressed='true'] { color: white; background: var(--leaf); }
