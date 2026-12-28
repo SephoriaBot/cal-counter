@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Plan from './Plan'
+import Shop from './Shop'
 
 const start = {
   name: '', sex: 'female', age: '', feet: '', inches: '', pounds: '', activity: '1.375',
@@ -124,6 +125,7 @@ export default function App() {
       <p role="status">{message}</p>
 
       <Plan key={id} id={id} password={password} calories={calories} diet={p.diet} weeks={p.weeks} avoid={p.avoid} />
+      <Shop password={password} zip={p.zip} store={p.store} />
     </main>
   )
 }
