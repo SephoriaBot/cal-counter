@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import Plan from './Plan'
 
 const start = {
   name: '', sex: 'female', age: '', feet: '', inches: '', pounds: '', activity: '1.375',
-  focus: 'gain', diet: 'Anything', weeks: '1', store: 'Food Lion', zip: '', override: '',
+  focus: 'gain', diet: 'Anything', weeks: '1', store: 'Food Lion', zip: '', override: '', avoid: '',
 }
 type Profile = typeof start
 
@@ -115,8 +116,14 @@ export default function App() {
         </label>
       </div>
 
+      <label>Foods to avoid
+        <input value={p.avoid} maxLength={300} placeholder="tuna, mushrooms" onChange={set('avoid')} />
+      </label>
+
       <button disabled={busy} onClick={() => call('PUT')}>Save profile</button>
       <p role="status">{message}</p>
+
+      <Plan key={id} id={id} password={password} calories={calories} diet={p.diet} weeks={p.weeks} avoid={p.avoid} />
     </main>
   )
 }
