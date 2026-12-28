@@ -154,3 +154,26 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* App title and logo */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: 1.25rem;
+}
+
+.brand img {
+  display: block;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px;
+  max-width: 36px;
+  flex: 0 0 36px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.brand h1 {
+  margin: 0;
+}
