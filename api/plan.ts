@@ -40,7 +40,7 @@ const tidy = (days: any[]): Item[][] => days.map(day => day.flatMap((slot: any, 
 
 // Spoonacular has no "lunch" type, so lunch is main courses ready in 30 minutes
 const BROWSE: Record<string, string>[] = [
-  { type: 'breakfast' },
+  { type: 'breakfast', maxSugar: '15' },
   { type: 'main course', maxReadyTime: '30' },
   { type: 'main course' },
 ]
@@ -69,7 +69,9 @@ export default async function handler(req: any, res: any) {
       if (diet === 'High-protein') filters.minProtein = '20'
       const found: any = await spoon('complexSearch', filters)
       return res.status(200).json({
-        recipes: found.results.map(simplify).filter((r: any) => r.calories > 0),
+        recipes: found.results
+          .filter((r: any) => !(req.query.browse === '0' && r.dishTypes?.includes('dessert')))
+          .map(simplify).filter((r: any) => r.calories > 0),
         next: found.offset + found.results.length,
         more: found.offset + found.results.length < found.totalResults,
       })
