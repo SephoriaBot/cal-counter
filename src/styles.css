@@ -1015,11 +1015,24 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
   height: auto !important;
   object-fit: contain;
 }
-/* Browse meals */
-.meal-actions.meal-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.meal-tabs button[aria-pressed='true'] { background: var(--yellow); }
-.browse-card { display: grid; grid-template-columns: 72px 1fr auto; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); margin-bottom: 8px; text-align: left; }
-.browse-card img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; grid-column: 1; }
-.browse-card > div { grid-column: 2; min-width: 0; display: grid; gap: 2px; }
-.browse-card small { color: var(--muted); }
-.browse-card button { grid-column: 3; padding: 8px 10px; }
+/* Meal board */
+.day-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+.day-chips button { flex: 0 0 auto; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--paper); color: var(--ink); }
+.day-chips button[aria-pressed='true'], .slot-title[aria-pressed='true'] { background: var(--yellow); }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: start; text-align: left; }
+.board-options, .board-slots { display: grid; gap: 8px; align-content: start; max-height: 70vh; overflow-y: auto; }
+.board h3 { margin: 0; font-size: 1rem; }
+.option-card { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); padding: 6px; cursor: grab; }
+.option-card button { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; }
+.option-card img { width: 100%; height: 76px; object-fit: cover; border-radius: 8px; }
+.option-card strong, .slot-item a { font-size: .85rem; line-height: 1.2; overflow-wrap: anywhere; color: var(--ink); }
+.option-card small, .slot-item small { display: block; color: var(--muted); }
+.option-card > a { font-size: .75rem; color: var(--muted); }
+.slot { display: grid; gap: 6px; min-height: 90px; padding: 6px; border: 2px dashed var(--line); border-radius: 12px; }
+.slot.active { border-color: var(--yellow); }
+.slot.over { background: var(--tint); }
+.slot-title { width: 100%; padding: 6px; border: 0; border-radius: 8px; background: var(--tint); color: var(--ink); font-weight: 700; }
+.slot > p { margin: 0; color: var(--muted); font-size: .8rem; text-align: center; }
+.slot-item { display: flex; justify-content: space-between; gap: 4px; padding: 6px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); }
+.slot-item button { align-self: start; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 1.1rem; }
+.slot-total { position: sticky; bottom: 0; padding: 8px; border-radius: 10px; background: var(--tint); text-align: center; }
