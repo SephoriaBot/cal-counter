@@ -26,8 +26,24 @@ const simplify = (r: any) => ({
   id: r.id,
   title: r.title,
   url: r.sourceUrl || r.spoonacularSourceUrl,
+  image: r.image,
   calories: Math.round(r.nutrition?.nutrients?.find((n: any) => n.name === 'Calories')?.amount ?? 0),
 })
+
+type Item = { meal: number; pick: 0; options: { id: number; servings: number }[] }
+
+// also converts plans saved by the older 3-choices version
+const tidy = (days: any[]): Item[][] => days.map(day => day.flatMap((slot: any, i: number) => {
+  const chosen = slot.options?.[slot.pick]
+  return chosen ? [{ meal: slot.meal ?? i, pick: 0 as const, options: [chosen] }] : []
+}))
+
+// Spoonacular has no "lunch" type, so lunch is main courses ready in 30 minutes
+const BROWSE: Record<string, string>[] = [
+  { type: 'breakfast' },
+  { type: 'main course', maxReadyTime: '30' },
+  { type: 'main course' },
+]
 
 export default async function handler(req: any, res: any) {
   const password = process.env.APP_PASSWORD
@@ -36,75 +52,56 @@ export default async function handler(req: any, res: any) {
   if (id !== 1 && id !== 2) return res.status(400).end()
 
   try {
-    const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN })
-    await db.execute('CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
-    let days: { pick: number; options: { id: number; servings: number }[] }[][] = []
-    let recipes: ReturnType<typeof simplify>[] = []
-
-    if (req.method === 'PUT') {
-      const { day, meal, pick } = req.body ?? {}
-      const { rows } = await db.execute({ sql: 'SELECT data FROM plans WHERE id = ?', args: [id] })
-      const saved = rows[0] ? JSON.parse(String(rows[0].data)) : []
-      const slot = saved[day]?.[meal]
-      if (!slot?.options?.[pick]) return res.status(400).json({ error: 'Make a new plan first.' })
-      slot.pick = pick
-      await db.execute({ sql: 'UPDATE plans SET data = ? WHERE id = ?', args: [JSON.stringify(saved), id] })
-      return res.status(204).end()
-    }
-
-    if (req.method === 'POST') {
-      const calories = Number(req.body?.calories)
-      const weeks = [1, 2, 4].includes(Number(req.body?.weeks)) ? Number(req.body.weeks) : 1
-      const diet = String(req.body?.diet)
-      if (!(calories > 0)) return res.status(400).json({ error: 'Set a calorie target first.' })
-
+    if (req.query.browse !== undefined) {
+      const kind = BROWSE[Number(req.query.browse)]
+      if (!kind) return res.status(400).end()
+      const diet = String(req.query.diet)
       const filters: Record<string, string> = {
-        excludeIngredients: String(req.body?.avoid ?? '').slice(0, 300),
-        addRecipeInformation: 'true', addRecipeNutrition: 'true', sort: 'random',
+        ...kind,
+        excludeIngredients: String(req.query.avoid ?? '').slice(0, 300),
+        addRecipeInformation: 'true', addRecipeNutrition: 'true', sort: 'popularity',
+        number: '12', offset: String(Math.max(0, Number(req.query.offset) || 0)),
       }
       if (diet === 'Vegetarian') filters.diet = 'vegetarian'
       if (diet === 'Pescetarian') filters.diet = 'pescetarian'
       if (diet === 'Keto') filters.diet = 'ketogenic'
       if (diet === 'Gluten-free') filters.intolerances = 'gluten'
       if (diet === 'High-protein') filters.minProtein = '20'
-
-      const [breakfast, mains] = await Promise.all([
-        spoon('complexSearch', { ...filters, type: 'breakfast', number: '12' }),
-        spoon('complexSearch', { ...filters, type: 'main course', number: '24' }),
-      ])
-      const b = breakfast.results.map(simplify).filter((r: any) => r.calories > 0)
-      const m = mains.results.map(simplify).filter((r: any) => r.calories > 0)
-      if (!b.length || !m.length) return res.status(400).json({ error: 'No recipes matched. Try avoiding fewer foods.' })
-
-      const meal = (r: any, share: number) => ({
-        id: r.id,
-        servings: Math.min(3, Math.max(1, Math.round((calories * share * 2) / r.calories) / 2)),
+      const found: any = await spoon('complexSearch', filters)
+      return res.status(200).json({
+        recipes: found.results.map(simplify).filter((r: any) => r.calories > 0),
+        next: found.offset + found.results.length,
+        more: found.offset + found.results.length < found.totalResults,
       })
-      const slot = (pool: any[], start: number, share: number) => ({
-        pick: 0,
-        options: [...new Set([0, 1, 2].map(k => pool[(start + k) % pool.length]))].map(r => meal(r, share)),
-      })
-      days = Array.from({ length: weeks * 7 }, (_, i) => [
-        slot(b, i * 3, 0.25),
-        slot(m, i * 6, 0.35),
-        slot(m, i * 6 + 3, 0.4),
-      ])
-      recipes = [...b, ...m]
+    }
+
+    const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN })
+    await db.execute('CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY, data TEXT NOT NULL)')
+    const { rows } = await db.execute({ sql: 'SELECT data FROM plans WHERE id = ?', args: [id] })
+    const days = tidy(rows[0] ? JSON.parse(String(rows[0].data)) : [])
+
+    if (req.method === 'PUT') {
+      const { action, day, meal, recipe, index } = req.body ?? {}
+      if (!Number.isInteger(day) || day < 0 || day > 27) return res.status(400).json({ error: 'Pick a day.' })
+      while (days.length <= day) days.push([])
+      if (action === 'add' && [0, 1, 2].includes(meal) && Number.isInteger(recipe))
+        days[day].push({ meal, pick: 0, options: [{ id: recipe, servings: 1 }] })
+      else if (action === 'remove' && days[day][index])
+        days[day].splice(index, 1)
+      else return res.status(400).json({ error: 'Couldn’t change the planner.' })
       await db.execute({
         sql: 'INSERT INTO plans (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data',
         args: [id, JSON.stringify(days)],
       })
-    } else {
-      const { rows } = await db.execute({ sql: 'SELECT data FROM plans WHERE id = ?', args: [id] })
-      if (rows[0]) {
-        days = JSON.parse(String(rows[0].data))
-        if (!days[0]?.[0]?.options) return res.status(400).json({ error: 'This plan is from the old version. Make a new one.' })
-        // only the day on screen, to save Spoonacular points
-        const shown = days[Number(req.query.day) || 0] ?? days[0]
-        const ids = [...new Set(shown.flatMap(x => x.options.map(o => o.id)))]
-        recipes = (await getRecipes(db, ids, list => spoon('informationBulk', { ids: list, includeNutrition: 'true' }))).map(simplify)
-      }
+      return res.status(200).json({ days })
     }
+
+    // only the day on screen, to save Spoonacular points
+    const shown = days[Number(req.query.day) || 0] ?? []
+    const ids = [...new Set(shown.map(x => x.options[0].id))]
+    const recipes = ids.length
+      ? (await getRecipes(db, ids, list => spoon('informationBulk', { ids: list, includeNutrition: 'true' }))).map(simplify)
+      : []
     res.status(200).json({ days, recipes })
   } catch (e: any) {
     res.status(500).json({ error: e.message })

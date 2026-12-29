@@ -1015,3 +1015,11 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
   height: auto !important;
   object-fit: contain;
 }
+/* Browse meals */
+.meal-actions.meal-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.meal-tabs button[aria-pressed='true'] { background: var(--yellow); }
+.browse-card { display: grid; grid-template-columns: 72px 1fr auto; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); margin-bottom: 8px; text-align: left; }
+.browse-card img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; grid-column: 1; }
+.browse-card > div { grid-column: 2; min-width: 0; display: grid; gap: 2px; }
+.browse-card small { color: var(--muted); }
+.browse-card button { grid-column: 3; padding: 8px 10px; }

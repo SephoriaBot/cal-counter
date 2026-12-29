@@ -1,20 +1,8 @@
 import { useState } from 'react'
 
-type Data = {
-  days: {
-    pick: number
-    options: {
-      id: number
-      servings: number
-    }[]
-  }[][]
-  recipes: {
-    id: number
-    title: string
-    url: string
-    calories: number
-  }[]
-}
+type Recipe = { id: number; title: string; url: string; image?: string; calories: number }
+type Item = { meal: number; options: { id: number; servings: number }[] }
+type List = { recipes: Recipe[]; next: number; more: boolean }
 
 type Props = {
   id: number
@@ -25,257 +13,191 @@ type Props = {
   avoid: string
 }
 
-const MEAL_NAMES = ['Breakfast', 'Lunch', 'Dinner']
+const MEALS = ['Breakfast', 'Lunch', 'Dinner']
+const PLANNER = 3
 
-const MEAL_DESCRIPTIONS = [
-  'A good start to the day',
-  'Something lovely for midday',
-  'Your evening meal',
-]
-
-export default function Plan({ id, password, ...settings }: Props) {
-  const [data, setData] = useState<Data | null>(null)
+export default function Plan({ id, password, calories, diet, weeks, avoid }: Props) {
+  const [view, setView] = useState<number | null>(null)
   const [day, setDay] = useState(0)
+  const [lists, setLists] = useState<Record<string, List>>({})
+  const [days, setDays] = useState<Item[][]>([])
+  const [known, setKnown] = useState<Record<number, Recipe>>({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function load(method: 'GET' | 'POST', at = day) {
+  // a new diet or avoid list gets its own results
+  const key = (meal: number) => `${meal}|${diet}|${avoid}`
+  const list = view !== null && view < PLANNER ? lists[key(view)] : undefined
+  const count = Math.max(Number(weeks) * 7, days.length)
+  const items = days[day] ?? []
+  const total = items.reduce(
+    (sum, item) => sum + (known[item.options[0].id]?.calories ?? 0) * item.options[0].servings, 0)
+
+  const remember = (recipes: Recipe[]) =>
+    setKnown(old => ({ ...old, ...Object.fromEntries(recipes.map(r => [r.id, r])) }))
+
+  async function call(query: string, body?: unknown) {
     setBusy(true)
-    setMessage(
-      method === 'POST'
-        ? 'Preparing your recipes…'
-        : 'Opening your cookbook…'
-    )
-
+    setMessage('')
     try {
-      const res = await fetch(`/api/plan?id=${id}&day=${at}`, {
-        method,
-        headers: {
-          'x-app-password': password,
-          'content-type': 'application/json',
-        },
-        body: method === 'POST' ? JSON.stringify(settings) : undefined,
+      const res = await fetch(`/api/plan?id=${id}${query}`, {
+        method: body ? 'PUT' : 'GET',
+        headers: { 'x-app-password': password, 'content-type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
       })
-
       const json = await res.json()
-
-      if (!res.ok) {
-        throw new Error(json.error)
-      }
-
-      setData(json)
-      setDay(method === 'POST' ? 0 : at)
-      setMessage(json.days.length ? '' : 'No saved plan yet.')
+      if (!res.ok) throw new Error(json.error)
+      return json
     } catch (e: any) {
-      setMessage(e.message || 'Couldn’t load the plan.')
+      setMessage(e.message || 'Couldn’t reach your cookbook.')
     } finally {
       setBusy(false)
     }
   }
 
-  async function choose(meal: number, pick: number) {
-    const next = structuredClone(data!)
-
-    next.days[day][meal].pick = pick
-    setData(next)
-
-    const res = await fetch(`/api/plan?id=${id}`, {
-      method: 'PUT',
-      headers: {
-        'x-app-password': password,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ day, meal, pick }),
-    }).catch(() => null)
-
-    setMessage(
-      res?.ok ? '' : 'Couldn’t save that choice. Try again.'
-    )
+  async function browse(meal: number, more = false) {
+    setView(meal)
+    const have = lists[key(meal)]
+    if (have && !more) return setMessage('')
+    const params = new URLSearchParams({
+      browse: String(meal), offset: String(have?.next ?? 0), diet, avoid,
+    })
+    const json = await call(`&${params}`)
+    if (!json) return
+    remember(json.recipes)
+    setLists(old => ({
+      ...old,
+      [key(meal)]: { ...json, recipes: [...(old[key(meal)]?.recipes ?? []), ...json.recipes] },
+    }))
   }
 
-  const find = (recipeId: number) =>
-    data!.recipes.find(recipe => recipe.id === recipeId)
+  async function openDay(at: number) {
+    setView(PLANNER)
+    setDay(at)
+    const json = await call(`&day=${at}`)
+    if (!json) return
+    setDays(json.days)
+    remember(json.recipes)
+  }
 
-  let total = 0
+  async function add(recipe: Recipe) {
+    const json = await call('', { action: 'add', day, meal: view, recipe: recipe.id })
+    if (!json) return
+    setDays(json.days)
+    setMessage(`Added ${recipe.title} to day ${day + 1}.`)
+  }
 
-  const meals = (data?.days[day] ?? []).map((slot, i) => {
-    const chosen = slot.options[slot.pick]
+  async function remove(index: number) {
+    const json = await call('', { action: 'remove', day, index })
+    if (json) setDays(json.days)
+  }
 
-    total +=
-      (find(chosen.id)?.calories ?? 0) * chosen.servings
-
-    return (
-      <fieldset className="meal-card" key={i}>
-        <legend>
-          {MEAL_NAMES[i] ?? `Meal ${i + 1}`}
-        </legend>
-
-        <p className="meal-description">
-          {MEAL_DESCRIPTIONS[i] ?? 'Choose a recipe you love'}
-        </p>
-
-        <div className="meal-options">
-          {slot.options.map((option, n) => {
-            const recipe = find(option.id)
-
-            if (!recipe) return null
-
-            const selected = n === slot.pick
-
-            return (
-              <div
-                className={
-                  selected
-                    ? 'meal-option picked'
-                    : 'meal-option'
-                }
-                key={option.id}
-              >
-                <label className="meal-option-label">
-                  <input
-                    type="radio"
-                    name={`meal-${i}`}
-                    checked={selected}
-                    onChange={() => choose(i, n)}
-                  />
-
-                  <span className="meal-option-copy">
-                    <strong>{recipe.title}</strong>
-
-                    <small>
-                      {option.servings} serving
-                      {option.servings > 1 ? 's' : ''}
-                      {' · '}
-                      {Math.round(
-                        recipe.calories * option.servings
-                      )}{' '}
-                      calories
-                    </small>
-                  </span>
-                </label>
-
-                <a
-                  className="meal-recipe-link"
-                  href={recipe.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  View recipe
-                </a>
-              </div>
-            )
-          })}
-        </div>
-      </fieldset>
-    )
-  })
+  const card = (recipe: Recipe, action: string, onClick: () => void, key: string | number) => (
+    <div className="browse-card" key={key}>
+      {recipe.image && <img src={recipe.image} alt="" loading="lazy" />}
+      <div>
+        <strong>{recipe.title}</strong>
+        <small>{recipe.calories} calories per serving</small>
+        <a className="meal-recipe-link" href={recipe.url} target="_blank" rel="noreferrer">
+          View recipe
+        </a>
+      </div>
+      <button className="meal-secondary-button" disabled={busy} onClick={onClick}>{action}</button>
+    </div>
+  )
 
   return (
     <section className="meals-page">
       <header className="meals-heading">
-        <span className="meals-eyebrow">
-          FROM YOUR COOKBOOK
-        </span>
-
+        <span className="meals-eyebrow">FROM YOUR COOKBOOK</span>
         <h2>Meal Planner</h2>
-
-        <p>A little inspiration for every meal.</p>
+        <p>Browse, then add whatever sounds good.</p>
       </header>
 
-      <div className="meal-actions">
-        <button
-          className="meal-primary-button"
-          disabled={busy || !settings.calories}
-          onClick={() => load('POST')}
-        >
-          {busy ? 'Please wait…' : 'Create a new plan'}
-        </button>
-
-        <button
-          className="meal-secondary-button"
-          disabled={busy}
-          onClick={() => load('GET')}
-        >
-          Open saved plan
-        </button>
+      <div className="meal-actions meal-tabs">
+        {[...MEALS, 'My planner'].map((name, i) => (
+          <button
+            key={name}
+            className="meal-secondary-button"
+            aria-pressed={view === i}
+            disabled={busy}
+            onClick={() => (i === PLANNER ? openDay(day) : browse(i))}
+          >
+            {name}
+          </button>
+        ))}
       </div>
 
-      {message && (
-        <p className="meal-status" role="status">
-          {message}
-        </p>
-      )}
-
-      {!data?.days.length && (
-        <div className="meal-empty-state">
-          <img
-            src="/empty.png"
-            alt="An open vintage cookbook"
-          />
-
-          <h3>Your cookbook is waiting.</h3>
-
-          <p>
-            Create a meal plan and your recipes will appear here.
-          </p>
+      {view !== null && (
+        <div className="meal-day-picker">
+          <label htmlFor="meal-day">{view === PLANNER ? 'Showing' : 'Adding to'}</label>
+          <select
+            id="meal-day"
+            value={day}
+            disabled={busy}
+            onChange={e => {
+              const next = Number(e.target.value)
+              if (view === PLANNER) openDay(next)
+              else setDay(next)
+            }}
+          >
+            {Array.from({ length: count }, (_, i) => (
+              <option key={i} value={i}>Day {i + 1}</option>
+            ))}
+          </select>
         </div>
       )}
 
-      {!!data?.days.length && (
+      {(message || busy) && (
+        <p className="meal-status" role="status">{busy ? 'One moment…' : message}</p>
+      )}
+
+      {view === null && (
+        <div className="meal-empty-state">
+          <img src="/empty.png" alt="An open vintage cookbook" />
+          <h3>Your cookbook is waiting.</h3>
+          <p>Choose breakfast, lunch or dinner to start browsing.</p>
+        </div>
+      )}
+
+      {list && (
+        <div className="meal-list">
+          {list.recipes.map(r => card(r, '+ Add', () => add(r), r.id))}
+          {!list.recipes.length && <p className="meal-status">No recipes matched.</p>}
+          {list.more && (
+            <button className="meal-primary-button" disabled={busy} onClick={() => browse(view!, true)}>
+              Show more
+            </button>
+          )}
+        </div>
+      )}
+
+      {view === PLANNER && (
         <>
-          <div className="meal-day-picker">
-            <label htmlFor="meal-day">
-              Your meal plan
-            </label>
-
-            <select
-              id="meal-day"
-              value={day}
-              disabled={busy}
-              onChange={e => {
-                const next = Number(e.target.value)
-
-                const have = data.days[next].every(slot =>
-                  slot.options.every(option =>
-                    data.recipes.some(
-                      recipe => recipe.id === option.id
-                    )
-                  )
-                )
-
-                if (have) {
-                  setDay(next)
-                } else {
-                  load('GET', next)
-                }
-              }}
-            >
-              {data.days.map((_, i) => (
-                <option key={i} value={i}>
-                  Day {i + 1}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <div className="meal-list">
-            {meals}
+            {MEALS.map((name, meal) => (
+              <fieldset className="meal-card" key={name}>
+                <legend>{name}</legend>
+                {items.map((item, index) => {
+                  const recipe = known[item.options[0].id]
+                  return item.meal === meal && recipe
+                    ? card(recipe, 'Remove', () => remove(index), index)
+                    : null
+                })}
+                {!items.some(item => item.meal === meal) && (
+                  <p className="meal-description">Nothing added yet.</p>
+                )}
+              </fieldset>
+            ))}
           </div>
 
           <div className="meal-total-card">
             <span>DAILY CALORIE TOTAL</span>
-
             <strong>
               {Math.round(total).toLocaleString()}
-              <small>
-                {' / '}
-                {settings.calories.toLocaleString()}
-              </small>
+              <small>{' / '}{calories ? calories.toLocaleString() : '—'}</small>
             </strong>
-
-            <p>
-              Calories from your selected recipes
-            </p>
+            <p>Calories from your planned recipes</p>
           </div>
         </>
       )}
