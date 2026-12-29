@@ -113,12 +113,14 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
         <p>Tap a recipe, or drag it into a slot.</p>
       </header>
 
-      <div className="day-chips">
-        {Array.from({ length: count }, (_, i) => (
-          <button key={i} aria-pressed={day === i} disabled={busy} onClick={() => openDay(i)}>
-            Day {i + 1}
-          </button>
-        ))}
+      <div className="day-step">
+        <button aria-label="Previous day" disabled={busy || day === 0} onClick={() => openDay(day - 1)}>‹</button>
+        <select aria-label="Day" value={day} disabled={busy} onChange={e => openDay(Number(e.target.value))}>
+          {Array.from({ length: count }, (_, i) => (
+            <option key={i} value={i}>Day {i + 1}</option>
+          ))}
+        </select>
+        <button aria-label="Next day" disabled={busy || day >= count - 1} onClick={() => openDay(day + 1)}>›</button>
       </div>
 
       <p className="meal-status" role="status">{busy ? 'One moment…' : message}</p>

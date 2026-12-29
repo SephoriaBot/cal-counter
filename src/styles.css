@@ -1016,9 +1016,10 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
   object-fit: contain;
 }
 /* Meal board */
-.day-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
-.day-chips button { flex: 0 0 auto; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--paper); color: var(--ink); }
-.day-chips button[aria-pressed='true'], .slot-title[aria-pressed='true'] { background: var(--yellow); }
+.day-step { display: flex; justify-content: center; align-items: center; gap: 6px; }
+.day-step button, .day-step select { width: auto; min-width: 0; min-height: 0; height: 32px; margin: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font-size: .9rem; }
+.day-step button:disabled { opacity: .35; }
+.slot-title[aria-pressed='true'] { background: var(--yellow); }
 .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: start; text-align: left; }
 .board-options, .board-slots { display: grid; gap: 8px; align-content: start; max-height: 70vh; overflow-y: auto; }
 .board h3 { margin: 0; font-size: 1rem; }
