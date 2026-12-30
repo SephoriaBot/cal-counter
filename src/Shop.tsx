@@ -42,7 +42,7 @@ export default function Shop({ password, zip }: Props) {
 
   async function load(getPrices: boolean) {
     setBusy(true)
-    setMessage(getPrices ? 'Comparing Food Lion and Aldi…' : 'Gathering your shopping list…')
+    setMessage(getPrices ? 'Comparing store prices…' : 'Gathering your shopping list…')
 
     try {
       let json = await call(getPrices ? 'POST' : 'GET')
@@ -71,7 +71,7 @@ export default function Shop({ password, zip }: Props) {
   const cheapest = (item: Item) => [...(item.offers ?? [])].sort((a, b) => a.price - b.price)[0]
   const total = needed.reduce((sum, item) => sum + (cheapest(item)?.price ?? 0), 0)
   const pricedCount = needed.filter(cheapest).length
-  const byStore = ['Food Lion', 'Aldi'].map(store => {
+  const byStore = [...new Set(needed.flatMap(item => item.offers?.map(o => o.store) ?? []))].map(store => {
     const found = needed.flatMap(item => item.offers?.filter(o => o.store === store) ?? [])
     return { store, count: found.length, total: found.reduce((sum, o) => sum + o.price, 0) }
   })
