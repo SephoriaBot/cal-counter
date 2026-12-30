@@ -4,20 +4,16 @@ import { useState } from 'react'
 type Item = {
   name: string
   amount: string
-  price?: {
-    product: string
-    size: string
-    price: number
-  } | null
+  offers?: { store: string; product: string; price: number }[]
 }
 
 type Props = {
   password: string
   zip: string
-  store: string
+  store?: string
 }
 
-export default function Shop({ password, zip, store }: Props) {
+export default function Shop({ password, zip }: Props) {
   const [items, setItems] = useState<Item[]>([])
   const [from, setFrom] = useState(0)
   const [to, setTo] = useState(2)
@@ -25,9 +21,9 @@ export default function Shop({ password, zip, store }: Props) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function call(method: 'GET' | 'POST', extra = '') {
+  async function call(method: 'GET' | 'POST') {
     const res = await fetch(
-      `/api/shop?zip=${zip}&from=${from}&to=${to}&store=${encodeURIComponent(store)}${extra}`,
+      `/api/shop?zip=${zip}&from=${from}&to=${to}`,
       {
         method,
         headers: { 'x-app-password': password, 'content-type': 'application/json' },
@@ -46,29 +42,15 @@ export default function Shop({ password, zip, store }: Props) {
 
   async function load(getPrices: boolean) {
     setBusy(true)
-    setMessage(
-      getPrices
-        ? `Looking up prices at ${store}…`
-        : 'Gathering your shopping list…'
-    )
+    setMessage(getPrices ? 'Comparing Food Lion and Aldi…' : 'Gathering your shopping list…')
 
     try {
       let json = await call(getPrices ? 'POST' : 'GET')
       setItems(json.items)
-
-      if (json.pending) {
-        setMessage(
-          `Checking ${store}. You can close the app and return to check your list later.`
-        )
-
-        do {
-          await new Promise(done => setTimeout(done, 15000))
-          json = await call('GET', '&poll=1')
-        } while (json.pending)
-
+      while (json.pending) {
+        json = await call('POST')
         setItems(json.items)
       }
-
       setMessage('')
     } catch (e: any) {
       setMessage(e.message || 'Something went wrong.')
@@ -86,12 +68,13 @@ export default function Shop({ password, zip, store }: Props) {
 
   const needed = items.filter(item => !have.includes(item.name))
 
-  const total = needed.reduce(
-    (sum, item) => sum + (item.price?.price ?? 0),
-    0
-  )
-
-  const pricedCount = needed.filter(item => item.price).length
+  const cheapest = (item: Item) => [...(item.offers ?? [])].sort((a, b) => a.price - b.price)[0]
+  const total = needed.reduce((sum, item) => sum + (cheapest(item)?.price ?? 0), 0)
+  const pricedCount = needed.filter(cheapest).length
+  const byStore = ['Food Lion', 'Aldi'].map(store => {
+    const found = needed.flatMap(item => item.offers?.filter(o => o.store === store) ?? [])
+    return { store, count: found.length, total: found.reduce((sum, o) => sum + o.price, 0) }
+  })
 
   return (
     <section className="shop-page">
@@ -133,7 +116,7 @@ export default function Shop({ password, zip, store }: Props) {
           disabled={busy}
           onClick={() => load(true)}
         >
-          Get {store} prices
+          Build Smart Cart
         </button>
       </div>
 
@@ -171,13 +154,12 @@ export default function Shop({ password, zip, store }: Props) {
                   <strong>{item.name}</strong>
                   <span>{item.amount}</span>
 
-                  <small>
-                    {item.price
-                      ? `${item.price.product} ${item.price.size ?? ''}: $${item.price.price.toFixed(2)}`
-                      : item.price === null
-                        ? 'No match found'
-                        : 'Not priced yet'}
-                  </small>
+                  {item.offers?.map(offer => (
+                    <small key={offer.store}>
+                      {offer === cheapest(item) ? '★ ' : ''}{offer.store} ${offer.price.toFixed(2)}: {offer.product}
+                    </small>
+                  ))}
+                  {!item.offers?.length && <small>{item.offers ? 'No match found' : 'Not priced yet'}</small>}
                 </div>
 
                 <input
@@ -197,9 +179,10 @@ export default function Shop({ password, zip, store }: Props) {
             <div className="shop-total-card">
               <span>ESTIMATED MARKET TOTAL</span>
               <strong>${total.toFixed(2)}</strong>
-              <p>
-                {pricedCount} matched items · Counting one of each item
-              </p>
+              <p>Cheapest mix, {pricedCount} of {needed.length} items found</p>
+              {byStore.map(s => (
+                <p key={s.store}>{s.store} only: ${s.total.toFixed(2)} ({s.count} found)</p>
+              ))}
             </div>
           )}
         </>
