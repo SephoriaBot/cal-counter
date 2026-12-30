@@ -1,7 +1,7 @@
 import { createClient } from '@libsql/client/web'
 import { getRecipes } from './_recipes.js'
 
-const STORES = ['Food Lion', 'Aldi']
+const STORES = ['Food Lion', 'Aldi', 'Walmart', 'Kroger', 'Target', 'Lidl', 'Publix']
 const SKIP = ['water', 'ice', 'salt', 'pepper', 'salt and pepper', 'black pepper', 'kosher salt', 'sea salt']
 const FILLER = /\b(fresh|freshly|dried|chopped|diced|sliced|minced|grated|shredded|ground|large|medium|small|boneless|skinless|organic|ripe|raw|cooked|lean|extra|virgin|low sodium|reduced fat|unsalted)\b/g
 
@@ -70,9 +70,11 @@ function offersFrom(term: string, results: any[]): Offer[] {
 async function lookUp(db: any, key: string, name: string, zip: string) {
   const term = simple(name)
   let offers = offersFrom(term, await serp(term, zip))
-  // one extra search for each store the first one missed
-  for (const store of STORES.filter(s => !offers.some(o => o.store === s)))
+  // extra searches only where needed: your two stores, then Walmart if nothing turned up
+  for (const store of ['Food Lion', 'Aldi', 'Walmart']) {
+    if (offers.some(o => o.store === store) || (store === 'Walmart' && offers.length)) continue
     offers = offers.concat(offersFrom(term, await serp(`${term} ${store}`, zip)).filter(o => o.store === store))
+  }
   await db.execute({
     sql: 'INSERT OR REPLACE INTO prices (key, data, saved) VALUES (?, ?, ?)',
     args: [key, JSON.stringify(offers), Date.now()],
@@ -114,7 +116,7 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    const prefix = `serp|${zip}|`
+    const prefix = `serp2|${zip}|`
     const cache = await db.execute({ sql: 'SELECT key, data FROM prices WHERE saved > ?', args: [Date.now() - WEEK] })
     const prices = new Map<string, Offer[]>(cache.rows
       .filter(r => String(r.key).startsWith(prefix))
