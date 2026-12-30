@@ -15,7 +15,6 @@ const start = {
   focus: 'gain',
   diet: 'Anything',
   weeks: '1',
-  store: 'Food Lion',
   zip: '',
   override: '',
   avoid: '',
@@ -397,10 +396,6 @@ fetch(`/api/profile?id=${other}`, {
                 ['4', '4 weeks'],
               ])}
 
-              {pick('store', 'Preferred store', [
-                ['Food Lion'],
-                ['Aldi'],
-              ])}
 
               <label className="profile-field">
                 ZIP code
@@ -472,7 +467,6 @@ fetch(`/api/profile?id=${other}`, {
         <Shop
           password={password}
           zip={p.zip}
-          store={p.store}
         />
       </div>
     </main>
