@@ -19,16 +19,19 @@ type Props = {
 
 export default function Shop({ password, zip, store }: Props) {
   const [items, setItems] = useState<Item[]>([])
-  const [week, setWeek] = useState(0)
+  const [from, setFrom] = useState(0)
+  const [to, setTo] = useState(2)
+  const [have, setHave] = useState<string[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function call(method: 'GET' | 'POST', extra = '') {
     const res = await fetch(
-      `/api/shop?zip=${zip}&week=${week}&store=${encodeURIComponent(store)}${extra}`,
+      `/api/shop?zip=${zip}&from=${from}&to=${to}&store=${encodeURIComponent(store)}${extra}`,
       {
         method,
-        headers: { 'x-app-password': password },
+        headers: { 'x-app-password': password, 'content-type': 'application/json' },
+        body: method === 'POST' ? JSON.stringify({ skip: have }) : undefined,
       }
     )
 
@@ -74,38 +77,44 @@ export default function Shop({ password, zip, store }: Props) {
     }
   }
 
-  const total = items.reduce(
+  function pick(start: number, end: number) {
+    setFrom(start)
+    setTo(Math.min(start + 6, Math.max(start, end)))
+    setItems([])
+    setMessage('')
+  }
+
+  const needed = items.filter(item => !have.includes(item.name))
+
+  const total = needed.reduce(
     (sum, item) => sum + (item.price?.price ?? 0),
     0
   )
 
-  const pricedCount = items.filter(item => item.price).length
+  const pricedCount = needed.filter(item => item.price).length
 
   return (
     <section className="shop-page">
       <header className="shop-heading">
         <span className="shop-eyebrow">THE PANTRY & MARKET</span>
         <h2>Shopping List</h2>
-        <p>Everything you need for the week ahead.</p>
+        <p>Shop a few days at a time. Untick what you already have.</p>
       </header>
 
       <div className="shop-controls">
-        <label htmlFor="shop-week">Shopping for</label>
+        <label htmlFor="shop-from">Days</label>
 
-        <select
-          id="shop-week"
-          value={week}
-          disabled={busy}
-          onChange={e => {
-            setWeek(Number(e.target.value))
-            setItems([])
-            setMessage('')
-          }}
-        >
-          {[0, 1, 2, 3].map(n => (
-            <option key={n} value={n}>
-              Week {n + 1}
-            </option>
+        <select id="shop-from" value={from} disabled={busy} onChange={e => pick(Number(e.target.value), to)}>
+          {Array.from({ length: 28 }, (_, n) => (
+            <option key={n} value={n}>Day {n + 1}</option>
+          ))}
+        </select>
+
+        <span>to</span>
+
+        <select aria-label="Last day" value={to} disabled={busy} onChange={e => pick(from, Number(e.target.value))}>
+          {Array.from({ length: 7 }, (_, n) => from + n).map(n => (
+            <option key={n} value={n}>Day {n + 1}</option>
           ))}
         </select>
       </div>
@@ -150,9 +159,9 @@ export default function Shop({ password, zip, store }: Props) {
           <div className="shop-list-header">
             <div>
               <span>YOUR MARKET LIST</span>
-              <strong>{items.length} items</strong>
+              <strong>{needed.length} items</strong>
             </div>
-            <span>WEEK {week + 1}</span>
+            <span>DAYS {from + 1}–{to + 1}</span>
           </div>
 
           <div className="shop-items">
@@ -171,9 +180,15 @@ export default function Shop({ password, zip, store }: Props) {
                   </small>
                 </div>
 
-                <span className="shop-item-number">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
+                <input
+                  type="checkbox"
+                  aria-label={`Need ${item.name}`}
+                  checked={!have.includes(item.name)}
+                  disabled={busy}
+                  onChange={() =>
+                    setHave(old => old.includes(item.name) ? old.filter(n => n !== item.name) : [...old, item.name])}
+                  style={{ width: 22, height: 22, minHeight: 0, flex: '0 0 auto' }}
+                />
               </div>
             ))}
           </div>
