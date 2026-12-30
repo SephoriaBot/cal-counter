@@ -1,9 +1,8 @@
 import { createClient } from '@libsql/client/web'
 import { getRecipes } from './_recipes.js'
 
-const ACTOR = 'alduinxx~stop-shop-food-lion-giant-hannaford-scraper'
+const STORES = ['Food Lion', 'Aldi']
 const SKIP = ['water', 'ice', 'salt', 'pepper', 'salt and pepper', 'black pepper', 'kosher salt', 'sea salt']
-const ALDI_ACTOR = 'zaiq~aldi-us-scraper'
 const FILLER = /\b(fresh|freshly|dried|chopped|diced|sliced|minced|grated|shredded|ground|large|medium|small|boneless|skinless|organic|ripe|raw|cooked|lean|extra|virgin|low sodium|reduced fat|unsalted)\b/g
 
 // recipe wording to store wording: "fresh chopped basil" -> "basil"
@@ -33,34 +32,52 @@ async function getJson(url: string, init?: RequestInit) {
   }
   return r.json()
 }
-const apify = (path: string, body?: unknown) =>
-  getJson(`https://api.apify.com/v2/${path}`, {
-    method: body ? 'POST' : 'GET',
-    headers: { authorization: `Bearer ${process.env.APIFY_TOKEN}`, 'content-type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
+type Offer = { store: string; product: string; price: number }
+
+async function serp(query: string, zip: string): Promise<any[]> {
+  const params = new URLSearchParams({
+    engine: 'google_shopping', q: query, gl: 'us', hl: 'en', api_key: process.env.SERPAPI_KEY!,
   })
+  let r = await fetch(`https://serpapi.com/search.json?${params}&location=${zip}`)
+  let data: any = await r.json()
+  // some ZIP codes aren't recognised as a location
+  if (/location/i.test(data.error ?? '')) {
+    r = await fetch(`https://serpapi.com/search.json?${params}`)
+    data = await r.json()
+  }
+  if (/hasn't returned any results/i.test(data.error ?? '')) return []
+  if (!r.ok || data.error) throw new Error(`Price search failed: ${data.error ?? r.status}`)
+  return data.shopping_results ?? []
+}
 
-const RUNNING = ['READY', 'RUNNING', 'TIMING-OUT', 'ABORTING']
-
-type Product = { name: string; size: string; price: number; search?: string }
-
-// best word match first, then cheapest; the main (last) word must be there
-async function savePrice(db: any, key: string, term: string, products: Product[]) {
+// cheapest matching product at each store: every main word, including the last
+function offersFrom(term: string, results: any[]): Offer[] {
   const words = term.split(' ').map(w => w.replace(/(?<=o)es$|s$/, ''))
   const has = (title: string, w: string) => new RegExp(`\\b${w}`).test(title)
   const need = words.length < 3 ? words.length : words.length - 1
-  const match = products
-    .filter(p => p.price > 0 && (!p.search || p.search === term))
-    .map(p => {
-      const title = String(p.name).toLowerCase()
-      return { ...p, score: words.filter(w => has(title, w)).length, head: has(title, words[words.length - 1]) }
-    })
-    .filter(p => p.head && p.score >= need)
-    .sort((a, b) => b.score - a.score || a.price - b.price)[0]
+  return STORES.flatMap(store => {
+    const best = results
+      .filter(p => {
+        const title = String(p.title).toLowerCase()
+        return String(p.source).toLowerCase().includes(store.toLowerCase()) && p.extracted_price > 0 &&
+          has(title, words[words.length - 1]) && words.filter(w => has(title, w)).length >= need
+      })
+      .sort((a, b) => a.extracted_price - b.extracted_price)[0]
+    return best ? [{ store, product: String(best.title), price: Number(best.extracted_price) }] : []
+  })
+}
+
+async function lookUp(db: any, key: string, name: string, zip: string) {
+  const term = simple(name)
+  let offers = offersFrom(term, await serp(term, zip))
+  // one extra search for each store the first one missed
+  for (const store of STORES.filter(s => !offers.some(o => o.store === s)))
+    offers = offers.concat(offersFrom(term, await serp(`${term} ${store}`, zip)).filter(o => o.store === store))
   await db.execute({
     sql: 'INSERT OR REPLACE INTO prices (key, data, saved) VALUES (?, ?, ?)',
-    args: [key, match ? JSON.stringify({ product: match.name, size: match.size, price: match.price }) : null, Date.now()],
+    args: [key, JSON.stringify(offers), Date.now()],
   })
+  return offers
 }
 
 export default async function handler(req: any, res: any) {
@@ -75,31 +92,6 @@ export default async function handler(req: any, res: any) {
   try {
     const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN })
     await db.execute('CREATE TABLE IF NOT EXISTS prices (key TEXT PRIMARY KEY, data TEXT, saved INTEGER NOT NULL)')
-    await db.execute('CREATE TABLE IF NOT EXISTS runs (zip TEXT PRIMARY KEY, run TEXT NOT NULL, asked TEXT NOT NULL)')
-
-    // collect a saved search first, so prices are kept even if Spoonacular is at its limit
-    let pending = false
-    const aldi = req.query.store === 'Aldi'
-    const prefix = aldi ? `v2|aldi|${zip}|` : `v2|${zip}|`
-    const job = aldi ? `aldi|${zip}` : zip
-    const saved = (await db.execute({ sql: 'SELECT run, asked FROM runs WHERE zip = ?', args: [job] })).rows[0]
-    if (saved) {
-      const { data: run } = await apify(`actor-runs/${saved.run}`)
-      pending = RUNNING.includes(run.status)
-      if (!pending) {
-        const found = await apify(`datasets/${run.defaultDatasetId}/items`)
-        await db.execute({ sql: 'DELETE FROM runs WHERE zip = ?', args: [job] })
-        if (run.status !== 'SUCCEEDED' && !found.length)
-          throw new Error(`The price lookup failed. Check run ${saved.run} in Apify.`)
-        const products: Product[] = aldi
-          ? found.map((p: any) => ({ name: p.title, size: p.size, price: p.price, search: p.search }))
-          : found
-        for (const name of JSON.parse(String(saved.asked)) as string[])
-          await savePrice(db, prefix + name, simple(name), products)
-      }
-    }
-    if (pending && req.query.poll) return res.status(200).json({ pending })
-
     // both people's meals for the chosen days
     const plans = await db.execute('SELECT data FROM plans')
     const picked = plans.rows.flatMap(row =>
@@ -122,32 +114,27 @@ export default async function handler(req: any, res: any) {
       }
     }
 
+    const prefix = `serp|${zip}|`
     const cache = await db.execute({ sql: 'SELECT key, data FROM prices WHERE saved > ?', args: [Date.now() - WEEK] })
-    const prices = new Map(cache.rows.map(r => [String(r.key), r.data ? JSON.parse(String(r.data)) : null]))
-    const missing = [...items.keys()].filter(n => !skip.has(n) && !prices.has(prefix + n)).slice(0, 30)
+    const prices = new Map<string, Offer[]>(cache.rows
+      .filter(r => String(r.key).startsWith(prefix))
+      .map(r => [String(r.key), JSON.parse(String(r.data))]))
+    let missing = [...items.keys()].filter(n => !skip.has(n) && !prices.has(prefix + n))
 
-    if (req.method === 'POST' && !pending && missing.length) {
-      const terms = [...new Set(missing.map(simple))]
-      const run = aldi
-        ? await apify(`acts/${ALDI_ACTOR}/runs?timeout=600&maxTotalChargeUsd=1`, {
-            searches: terms, zipCodes: [zip], maxProductsPerSearch: 8,
-          })
-        : await apify(`acts/${ACTOR}/runs?timeout=900&maxTotalChargeUsd=1.1`, {
-            banners: ['foodlion'], zipCode: zip, keywords: terms, maxProducts: Math.min(200, terms.length * 6),
-          })
-      await db.execute({
-        sql: 'INSERT OR REPLACE INTO runs (zip, run, asked) VALUES (?, ?, ?)',
-        args: [job, run.data.id, JSON.stringify(missing)],
-      })
-      pending = true
+    if (req.method === 'POST') {
+      // 8 at a time; the app asks again until the list is done
+      const batch = missing.slice(0, 8)
+      await Promise.all(batch.map(async name =>
+        prices.set(prefix + name, await lookUp(db, prefix + name, name, zip))))
+      missing = missing.slice(8)
     }
 
     res.status(200).json({
-      pending,
+      pending: req.method === 'POST' && missing.length > 0,
       items: [...items].sort().map(([name, units]) => ({
         name,
         amount: Object.entries(units).map(([u, a]) => `${Math.round(a * 10) / 10} ${u}`.trim()).join(' + '),
-        price: prices.get(prefix + name),
+        offers: prices.get(prefix + name),
       })),
     })
   } catch (e: any) {
