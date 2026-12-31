@@ -116,7 +116,7 @@ export default async function handler(req: any, res: any) {
   const from = Math.max(0, Number(req.query.from) || 0)
   const to = Math.min(from + 6, Math.max(from, Number(req.query.to) || from))
   const skip = new Set<string>(req.body?.skip ?? [])
-  if (!/^\d{5}$/.test(zip)) return res.status(400).json({ error: 'Add a 5-digit ZIP code to your profile.' })
+  if (!req.query.planned && !/^\d{5}$/.test(zip)) return res.status(400).json({ error: 'Add a 5-digit ZIP code to your profile.' })
 
   try {
     const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN })
