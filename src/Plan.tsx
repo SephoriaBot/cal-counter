@@ -148,6 +148,21 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
       <div className="board">
         <div className="board-options">
           <h3>{MEALS[meal]} ideas</h3>
+          <select
+            aria-label="Browse by"
+            value={categories[meal]}
+            disabled={busy}
+            onChange={e => {
+              const next = e.target.value
+              setCategories(old => old.map((c, i) => (i === meal ? next : c)))
+              browse(meal, false, next)
+            }}
+          >
+            <option value="">Browse: everything</option>
+            {CATEGORIES[meal].map(c => (
+              <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>
+            ))}
+          </select>
           {list?.recipes.filter(r => !hidden.includes(r.id)).map(recipe => (
             <div
               className="option-card"
