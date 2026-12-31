@@ -68,7 +68,7 @@ export default async function handler(req: any, res: any) {
       if (diet === 'Gluten-free') filters.intolerances = 'gluten'
       if (diet === 'High-protein') filters.minProtein = '20'
       const category = String(req.query.category ?? '').slice(0, 30)
-      if (category) filters.query = category
+      if (category) filters.titleMatch = category
       const found: any = await spoon('complexSearch', filters)
       return res.status(200).json({
         recipes: found.results
