@@ -1041,3 +1041,9 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
 /* Portion picker */
 .portion-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px; width: 100%; }
 .portion-row input, .portion-row select, .portion-row button { width: 100%; min-width: 0; margin: 0; }
+
+/* Recipe search */
+
+.board-options select { width: 100%; min-width: 0; min-height: 0; margin: 0; padding: 6px; font-size: .85rem; }
+.option-card .hide-recipe { display: inline; width: auto; float: right; font-size: .75rem; color: var(--muted); }
+.board-options > .hide-recipe { border: 0; background: none; color: var(--muted); font-size: .75rem; }
