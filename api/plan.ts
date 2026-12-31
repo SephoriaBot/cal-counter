@@ -59,21 +59,22 @@ export default async function handler(req: any, res: any) {
       const filters: Record<string, string> = {
         ...kind,
         excludeIngredients: String(req.query.avoid ?? '').slice(0, 300),
-        addRecipeInformation: 'true', addRecipeNutrition: 'true', sort: 'popularity',
-        number: '12', offset: String(Math.max(0, Number(req.query.offset) || 0)),
+        addRecipeInformation: 'true', addRecipeNutrition: 'true', sort: 'random',
+        number: '12', 
       }
       if (diet === 'Vegetarian') filters.diet = 'vegetarian'
       if (diet === 'Pescetarian') filters.diet = 'pescetarian'
       if (diet === 'Keto') filters.diet = 'ketogenic'
       if (diet === 'Gluten-free') filters.intolerances = 'gluten'
       if (diet === 'High-protein') filters.minProtein = '20'
+      const category = String(req.query.category ?? '').slice(0, 30)
+      if (category) filters.query = category
       const found: any = await spoon('complexSearch', filters)
       return res.status(200).json({
         recipes: found.results
           .filter((r: any) => !(req.query.browse === '0' && r.dishTypes?.includes('dessert')))
           .map(simplify).filter((r: any) => r.calories > 0),
-        next: found.offset + found.results.length,
-        more: found.offset + found.results.length < found.totalResults,
+        more: found.totalResults > found.results.length,
       })
     }
 
