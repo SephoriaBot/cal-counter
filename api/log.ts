@@ -8,16 +8,35 @@ export default async function handler(req: any, res: any) {
 
   try {
     if (req.query.search) {
-      const params = new URLSearchParams({ api_key: process.env.USDA_API_KEY!, query: String(req.query.search), pageSize: '8' })
-      const r = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?${params}`)
-      if (!r.ok) throw new Error(`Food search failed (${r.status}).`)
-      const { foods } = await r.json()
-      return res.status(200).json(foods.flatMap((f: any) => {
+      const query = String(req.query.search).slice(0, 100)
+      const find = async (dataType: string[], pageSize: number) => {
+        const r = await fetch(`https://api.nal.usda.gov/fdc/v1/foods/search?api_key=${process.env.USDA_API_KEY}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ query, dataType, pageSize, requireAllWords: true }),
+        })
+        if (!r.ok) throw new Error(`Food search failed (${r.status}).`)
+        return (await r.json()).foods
+      }
+      // everyday foods first, then packaged brands
+      const [plain, branded] = await Promise.all([
+        find(['Survey (FNDDS)', 'Foundation', 'SR Legacy'], 8), find(['Branded'], 6),
+      ])
+      return res.status(200).json([...plain, ...branded].flatMap((f: any) => {
         // calories per 100 g
-        const energy = f.foodNutrients.find((n: any) => [1008, 2047, 2048].includes(n.nutrientId) && n.unitName === 'KCAL')
+        const energy = [1008, 2047, 2048]
+          .map(id => f.foodNutrients.find((n: any) => n.nutrientId === id && n.unitName === 'KCAL'))
+          .find(Boolean)
         if (!energy) return []
-        const grams = f.servingSizeUnit?.toLowerCase().startsWith('g') ? f.servingSize : 100
-        return [{ name: f.brandName ? `${f.description} (${f.brandName})` : f.description, per100: energy.value, grams }]
+        const portions = (f.foodMeasures ?? [])
+          .filter((m: any) => m.gramWeight > 0 && m.disseminationText && !/not specified/i.test(m.disseminationText))
+          .map((m: any) => ({ label: m.disseminationText, grams: m.gramWeight }))
+        const unit = String(f.servingSizeUnit ?? '').toLowerCase()
+        if (f.servingSize > 0 && /^(g|grm|ml|mlt)$/.test(unit))
+          portions.push({ label: f.householdServingFullText || 'serving', grams: f.servingSize })
+        portions.push({ label: '1 oz', grams: 28.35 }, { label: '100 g', grams: 100 })
+        const brand = f.brandName || f.brandOwner
+        return [{ id: f.fdcId, name: brand ? `${f.description} (${brand})` : f.description, per100: energy.value, portions }]
       }))
     }
 
