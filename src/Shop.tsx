@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 type Item = {
   name: string
@@ -18,12 +18,30 @@ export default function Shop({ password, zip }: Props) {
   const [from, setFrom] = useState(0)
   const [to, setTo] = useState(2)
   const [have, setHave] = useState<string[]>([])
+  const [planned, setPlanned] = useState(1)
+  const page = useRef<HTMLElement>(null)
+  // keep the chosen days inside what's actually planned
+  const start = Math.min(from, planned - 1)
+  const end = Math.min(Math.max(to, start), start + 6, planned - 1)
+
+  // recount each time the Shop tab is opened
+  useEffect(() => {
+    const watch = new IntersectionObserver(async ([entry]) => {
+      if (!entry.isIntersecting) return
+      try {
+        const res = await fetch('/api/shop?planned=1', { headers: { 'x-app-password': password } })
+        if (res.ok) setPlanned((await res.json()).planned)
+      } catch {}
+    })
+    watch.observe(page.current!)
+    return () => watch.disconnect()
+  }, [password])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function call(method: 'GET' | 'POST') {
     const res = await fetch(
-      `/api/shop?zip=${zip}&from=${from}&to=${to}`,
+      `/api/shop?zip=${zip}&from=${start}&to=${end}`,
       {
         method,
         headers: { 'x-app-password': password, 'content-type': 'application/json' },
@@ -77,7 +95,7 @@ export default function Shop({ password, zip }: Props) {
   })
 
   return (
-    <section className="shop-page">
+    <section ref={page} className="shop-page">
       <header className="shop-heading">
         <span className="shop-eyebrow">THE PANTRY & MARKET</span>
         <h2>Shopping List</h2>
@@ -87,16 +105,16 @@ export default function Shop({ password, zip }: Props) {
       <div className="shop-controls">
         <label htmlFor="shop-from">Days</label>
 
-        <select id="shop-from" value={from} disabled={busy} onChange={e => pick(Number(e.target.value), to)}>
-          {Array.from({ length: 28 }, (_, n) => (
+        <select id="shop-from" value={start} disabled={busy} onChange={e => pick(Number(e.target.value), end)}>
+          {Array.from({ length: planned }, (_, n) => (
             <option key={n} value={n}>Day {n + 1}</option>
           ))}
         </select>
 
         <span>to</span>
 
-        <select aria-label="Last day" value={to} disabled={busy} onChange={e => pick(from, Number(e.target.value))}>
-          {Array.from({ length: 7 }, (_, n) => from + n).map(n => (
+        <select aria-label="Last day" value={end} disabled={busy} onChange={e => pick(start, Number(e.target.value))}>
+          {Array.from({ length: Math.min(7, planned - start) }, (_, n) => start + n).map(n => (
             <option key={n} value={n}>Day {n + 1}</option>
           ))}
         </select>
@@ -144,7 +162,7 @@ export default function Shop({ password, zip }: Props) {
               <span>YOUR MARKET LIST</span>
               <strong>{needed.length} items</strong>
             </div>
-            <span>DAYS {from + 1}–{to + 1}</span>
+            <span>DAYS {start + 1}–{end + 1}</span>
           </div>
 
           <div className="shop-items">
