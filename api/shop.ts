@@ -121,6 +121,15 @@ export default async function handler(req: any, res: any) {
   try {
     const db = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN })
     await db.execute('CREATE TABLE IF NOT EXISTS prices (key TEXT PRIMARY KEY, data TEXT, saved INTEGER NOT NULL)')
+    // how far into the plan either person has filled, for the day pickers
+    if (req.query.planned) {
+      const { rows: plans } = await db.execute('SELECT data FROM plans')
+      const planned = Math.max(1, ...plans.map(r =>
+        (JSON.parse(String(r.data)) as any[][]).reduce(
+          (last, day, i) => (day.some(slot => slot.options?.[slot.pick]) ? i + 1 : last), 0)))
+      return res.status(200).json({ planned })
+    }
+
     // both people's meals for the chosen days
     const plans = await db.execute('SELECT data FROM plans')
     const picked = plans.rows.flatMap(row =>
