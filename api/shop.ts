@@ -14,6 +14,7 @@ const SAME: [RegExp, string][] = [
   [/\b(cloves? (of )?garlic|garlic cloves?)\b/, 'garlic'],
   [/\b(scallions?|spring onions?|green onions?)\b/, 'green onion'],
   [/^(yellow|white|brown|sweet) onion$/, 'onion'],
+  [/^(granny smith|gala|fuji|honeycrisp|red|green|tart) apple$|^granny smith$/, 'apple'],
   [/^(iceberg )?lettuce( leave)?$|^iceberg$/, 'lettuce'],
   [/^egg (white|yolk)$/, 'egg'],
   [/\b(parmigiano( reggiano)?|parmesan)( cheese)?\b/, 'parmesan'],
@@ -30,7 +31,9 @@ const canon = (name: string) => {
   const kept = /sun ?dried|dried (cranberr|apricot|fruit|date|fig)/.test(plain)
   const one = (kept ? plain.replace(/sundried/, 'sun dried') : simple(plain))
     .replace(/ies$/, 'y').replace(/oes$/, 'o').replace(/(?<![su]|si)s$/, '')
-  return SAME.reduce((n, [from, to]) => n.replace(from, to), one)
+  // stray single letters left over from recipe typos or symbols: "apple r" -> "apple"
+  const tidy = one.replace(/( [a-z])+$/, '')
+  return SAME.reduce((n, [from, to]) => n.replace(from, to), tidy)
 }
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
