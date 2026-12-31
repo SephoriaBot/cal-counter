@@ -9,6 +9,27 @@ const FILLER = /\b(fresh|freshly|dried|chopped|diced|sliced|minced|grated|shredd
 const simple = (name: string) =>
   name.replace(/^ground (?=beef|turkey|pork|chicken)/, 'ground_').replace(FILLER, '')
     .replace('ground_', 'ground ').replace(/[^a-z0-9% ]/g, ' ').replace(/\s+/g, ' ').trim() || name
+// different recipe wordings for the same thing you buy
+const SAME: [RegExp, string][] = [
+  [/\b(cloves? (of )?garlic|garlic cloves?)\b/, 'garlic'],
+  [/\b(scallions?|spring onions?|green onions?)\b/, 'green onion'],
+  [/^(yellow|white|brown|sweet) onion$/, 'onion'],
+  [/^egg (white|yolk)$/, 'egg'],
+  [/\b(parmigiano( reggiano)?|parmesan)( cheese)?\b/, 'parmesan'],
+  [/^(all purpose|plain|white|wheat) flour$|^all purpose$/, 'flour'],
+  [/^(granulated|white|caster) sugar$/, 'sugar'],
+  [/^(whole|skim|2%|1%|cow s|dairy) milk$/, 'milk'],
+  [/^(canola|vegetable|cooking) oil$/, 'vegetable oil'],
+  [/^(flat leaf |italian )?parsley( leave)?$/, 'parsley'],
+  [/^(cilantro|basil|mint|spinach) leave$/, '$1'],
+]
+
+const canon = (name: string) => {
+  const one = simple(name.replace(/-/g, ' '))
+    .replace(/ies$/, 'y').replace(/oes$/, 'o').replace(/(?<![su]|si)s$/, '')
+  return SAME.reduce((n, [from, to]) => n.replace(from, to), one)
+}
+
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
 async function detail(r: Response) {
@@ -52,7 +73,7 @@ async function serp(query: string, zip: string): Promise<any[]> {
 
 // cheapest matching product at each store: every main word, including the last
 function offersFrom(term: string, results: any[]): Offer[] {
-  const words = term.split(' ').map(w => w.replace(/(?<=o)es$|s$/, ''))
+  const words = term.split(' ').map(w => w.replace(/(?<=o)es$|s$/, '').replace(/(?<=rr)y$/, ''))
   const has = (title: string, w: string) => new RegExp(`\\b${w}`).test(title)
   const need = words.length < 3 ? words.length : words.length - 1
   return STORES.flatMap(store => {
@@ -107,11 +128,13 @@ export default async function handler(req: any, res: any) {
     for (const meal of picked) {
       const recipe = recipes.find((r: any) => r.id === meal.id)
       for (const ing of recipe?.extendedIngredients ?? []) {
-        const name = String(ing.nameClean || ing.name).toLowerCase()
+        const name = canon(String(ing.nameClean || ing.name).toLowerCase())
         if (SKIP.includes(name)) continue
         const { amount, unitShort } = ing.measures.us
         const units = items.get(name) ?? {}
-        units[unitShort] = (units[unitShort] ?? 0) + amount * meal.servings / (recipe.servings || 1)
+        // "Tbsps" and "tbsp" are one unit; egg sizes aren't a unit
+        const unit = String(unitShort).toLowerCase().replace(/s$/, '').replace(/^(small|medium|large)$/, '')
+        units[unit] = (units[unit] ?? 0) + amount * meal.servings / (recipe.servings || 1)
         items.set(name, units)
       }
     }
