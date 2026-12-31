@@ -14,6 +14,7 @@ const SAME: [RegExp, string][] = [
   [/\b(cloves? (of )?garlic|garlic cloves?)\b/, 'garlic'],
   [/\b(scallions?|spring onions?|green onions?)\b/, 'green onion'],
   [/^(yellow|white|brown|sweet) onion$/, 'onion'],
+  [/^(iceberg )?lettuce( leave)?$|^iceberg$/, 'lettuce'],
   [/^egg (white|yolk)$/, 'egg'],
   [/\b(parmigiano( reggiano)?|parmesan)( cheese)?\b/, 'parmesan'],
   [/^(all purpose|plain|white|wheat) flour$|^all purpose$/, 'flour'],
@@ -25,7 +26,9 @@ const SAME: [RegExp, string][] = [
 ]
 
 const canon = (name: string) => {
-  const one = simple(name.replace(/-/g, ' '))
+  const plain = name.replace(/-/g, ' ')
+  const kept = /sun ?dried|dried (cranberr|apricot|fruit|date|fig)/.test(plain)
+  const one = (kept ? plain.replace(/sundried/, 'sun dried') : simple(plain))
     .replace(/ies$/, 'y').replace(/oes$/, 'o').replace(/(?<![su]|si)s$/, '')
   return SAME.reduce((n, [from, to]) => n.replace(from, to), one)
 }
@@ -89,7 +92,7 @@ function offersFrom(term: string, results: any[]): Offer[] {
 }
 
 async function lookUp(db: any, key: string, name: string, zip: string) {
-  const term = simple(name)
+  const term = name
   let offers = offersFrom(term, await serp(term, zip))
   // extra searches only where needed: your two stores, then Walmart if nothing turned up
   for (const store of ['Food Lion', 'Aldi', 'Walmart']) {
