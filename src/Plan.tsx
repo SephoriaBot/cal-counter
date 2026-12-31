@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 type Recipe = { id: number; title: string; url: string; image?: string; calories: number }
 type Item = { meal: number; options: { id: number; servings: number }[] }
-type List = { recipes: Recipe[]; next: number; more: boolean }
+type List = { recipes: Recipe[]; more: boolean }
 
 type Props = {
   id: number
@@ -14,6 +14,11 @@ type Props = {
 }
 
 const MEALS = ['Breakfast', 'Lunch', 'Dinner']
+const CATEGORIES = [
+  ['egg', 'oatmeal', 'pancake', 'toast', 'smoothie', 'potato', 'sausage'],
+  ['sandwich', 'chicken', 'soup', 'salad', 'wrap', 'pasta', 'rice'],
+  ['chicken', 'beef', 'pork', 'pasta', 'rice', 'potato', 'fish', 'soup'],
+]
 
 export default function Plan({ id, password, calories, diet, weeks, avoid }: Props) {
   const [meal, setMeal] = useState(0)
@@ -26,9 +31,24 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
   const [over, setOver] = useState<number | null>(null)
   const page = useRef<HTMLElement>(null)
   const busy = pending > 0
+  const [categories, setCategories] = useState(['', '', ''])
+  const [hidden, setHidden] = useState<number[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(`hidden-recipes-${id}`) ?? '[]')
+    } catch {
+      return []
+    }
+  })
+
+  function saveHidden(next: number[]) {
+    setHidden(next)
+    try {
+      localStorage.setItem(`hidden-recipes-${id}`, JSON.stringify(next))
+    } catch {}
+  }
 
   // a new diet or avoid list gets its own results
-  const key = (m: number) => `${m}|${diet}|${avoid}`
+  const key = (m: number, category = categories[m]) => `${m}|${category}|${diet}|${avoid}`
   const list = lists[key(meal)]
   const count = Math.max(Number(weeks) * 7, days.length)
   const items = days[day] ?? []
@@ -57,20 +77,19 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
     }
   }
 
-  async function browse(m: number, more = false) {
+  async function browse(m: number, more = false, category = categories[m]) {
     setMeal(m)
-    const have = lists[key(m)]
-    if (have && !more) return
-    const params = new URLSearchParams({
-      browse: String(m), offset: String(have?.next ?? 0), diet, avoid,
-    })
+    const at = key(m, category)
+    if (lists[at] && !more) return
+    const params = new URLSearchParams({ browse: String(m), category, diet, avoid })
     const json = await call(`&${params}`)
     if (!json) return
     remember(json.recipes)
-    setLists(old => ({
-      ...old,
-      [key(m)]: { ...json, recipes: [...(old[key(m)]?.recipes ?? []), ...json.recipes] },
-    }))
+    setLists(old => {
+      const have = old[at]?.recipes ?? []
+      const fresh = json.recipes.filter((r: Recipe) => !have.some(h => h.id === r.id))
+      return { ...old, [at]: { more: json.more, recipes: [...have, ...fresh] } }
+    })
   }
 
   async function openDay(at: number) {
@@ -125,10 +144,11 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
 
       <p className="meal-status" role="status">{busy ? 'One moment…' : message}</p>
 
+
       <div className="board">
         <div className="board-options">
           <h3>{MEALS[meal]} ideas</h3>
-          {list?.recipes.map(recipe => (
+          {list?.recipes.filter(r => !hidden.includes(r.id)).map(recipe => (
             <div
               className="option-card"
               key={recipe.id}
@@ -142,12 +162,18 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
                 <small>{recipe.calories} cal</small>
               </button>
               <a href={recipe.url} target="_blank" rel="noreferrer">Recipe</a>
+              <button className="hide-recipe" onClick={() => saveHidden([...hidden, recipe.id])}>Not for me</button>
             </div>
           ))}
           {list && !list.recipes.length && <p>No recipes matched.</p>}
           {(!list || list.more) && (
             <button className="meal-secondary-button" disabled={busy} onClick={() => browse(meal, !!list)}>
               {list ? 'Show more' : 'Load recipes'}
+            </button>
+          )}
+          {hidden.length > 0 && (
+            <button className="hide-recipe" onClick={() => saveHidden([])}>
+              Bring back hidden ({hidden.length})
             </button>
           )}
         </div>
