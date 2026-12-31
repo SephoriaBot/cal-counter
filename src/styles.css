@@ -1037,3 +1037,7 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
 .slot-item { display: flex; justify-content: space-between; gap: 4px; padding: 6px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); }
 .slot-item button { align-self: start; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 1.1rem; }
 .slot-total { position: sticky; bottom: 0; padding: 8px; border-radius: 10px; background: var(--tint); text-align: center; }
+
+/* Portion picker */
+.portion-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 6px; width: 100%; }
+.portion-row input, .portion-row select, .portion-row button { width: 100%; min-width: 0; margin: 0; }
