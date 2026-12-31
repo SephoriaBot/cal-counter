@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 type Entry = { id: number; day: string; name: string; calories: number }
-type Food = { name: string; per100: number; grams: number }
+type Food = { id: number; name: string; per100: number; portions: { label: string; grams: number }[] }
 type Props = { id: number; password: string; target: number }
 
 const dayString = (ago: number) => {
@@ -20,6 +20,9 @@ export default function Log({ id, password, target }: Props) {
   const [calories, setCalories] = useState('')
   const [message, setMessage] = useState('')
   const [searching, setSearching] = useState(false)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [portion, setPortion] = useState(0)
+  const [amount, setAmount] = useState('1')
   const [saving, setSaving] = useState(false)
   const [showForm, setShowForm] = useState(false)
 
@@ -46,23 +49,44 @@ export default function Log({ id, password, target }: Props) {
     return () => { active = false }
   }, [])
 
-  async function add() {
-    if (!name.trim() || !Number.isFinite(Number(calories)) || Number(calories) <= 0) {
+  async function add(foodName = name, kcal = Number(calories)) {
+    if (!foodName.trim() || !Number.isFinite(kcal) || kcal <= 0) {
       setMessage('Enter a food and a calorie amount greater than zero.')
       return
     }
     setSaving(true)
-    const rows = await call('', 'POST', { day, name: name.trim(), calories: Number(calories) })
+    const rows = await call('', 'POST', { day, name: foodName.trim(), calories: kcal })
     if (rows) {
       setEntries(rows)
       setName('')
       setCalories('')
       setFoods([])
       setQuery('')
+      setPicked(null)
       setShowForm(false)
     }
     setSaving(false)
   }
+
+  // search shortly after typing stops; ignore results for older text
+  useEffect(() => {
+    setFoods([])
+    setPicked(null)
+    setSearching(false)
+    if (query.trim().length < 3) return
+    let active = true
+    const timer = setTimeout(async () => {
+      setSearching(true)
+      const found = await call(`&search=${encodeURIComponent(query.trim())}`)
+      if (!active) return
+      if (found) {
+        setFoods(found)
+        if (!found.length) setMessage('No foods found. Try fewer words or add it manually.')
+      }
+      setSearching(false)
+    }, 500)
+    return () => { active = false; clearTimeout(timer) }
+  }, [query])
 
   const total = (d: string) => entries.filter(e => e.day === d).reduce((sum, e) => sum + e.calories, 0)
   const eaten = total(day)
@@ -71,17 +95,6 @@ export default function Log({ id, password, target }: Props) {
   const dayEntries = entries.filter(e => e.day === day)
   const maxValue = Math.max(target, ...days.map(total), 1)
   const hitTarget = target > 0 && eaten >= target
-
-  async function searchFoods() {
-    if (!query.trim()) return
-    setSearching(true)
-    const found = await call(`&search=${encodeURIComponent(query.trim())}`)
-    if (found) {
-      setFoods(found)
-      if (!found.length) setMessage('No foods found. Try another search or add it manually.')
-    }
-    setSearching(false)
-  }
 
   async function removeEntry(entryId: number) {
     const rows = await call(`&entry=${entryId}`, 'DELETE')
@@ -144,16 +157,26 @@ export default function Log({ id, password, target }: Props) {
           <button className="subtle-button" type="button" onClick={() => setShowForm(v => !v)} aria-expanded={showForm}>{showForm ? 'Close' : '+ Add manually'}</button>
         </div>
         <div className="food-search-row">
-          <label className="search-label">Find a food<input value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') searchFoods() }} placeholder="Try oatmeal or peanut butter" /></label>
-          <button className="search-button" type="button" disabled={!query.trim() || searching} onClick={searchFoods}>{searching ? 'Searching…' : 'Search'}</button>
+          <label className="search-label">Find a food<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Try oatmeal or peanut butter" /></label>
         </div>
 
+        {searching && <p className="log-message" role="status">Searching…</p>}
+
         {foods.length > 0 && <div className="food-results" aria-label="Food search results">
-          {foods.map((food, index) => {
-            const amount = Math.round(food.per100 * food.grams / 100)
-            return <div className="food-result" key={`${food.name}-${index}`}>
-              <div className="food-entry-info"><strong>{food.name}</strong><small>{amount} calories · {food.grams} g</small></div>
-              <button className="text-button" type="button" onClick={() => { setName(food.name); setCalories(String(amount)); setFoods([]); setShowForm(true) }}>Select</button>
+          {foods.map(food => {
+            const open = picked === food.id
+            const size = food.portions[open ? portion : 0]
+            const kcal = Math.round(food.per100 * size.grams / 100 * (open ? Number(amount) || 0 : 1))
+            return <div className="food-result" key={food.id} style={{ flexWrap: 'wrap' }}>
+              <div className="food-entry-info"><strong>{food.name}</strong><small>{kcal} calories{open ? '' : ` · ${size.label}`}</small></div>
+              <button className="text-button" type="button" onClick={() => { setPicked(open ? null : food.id); setPortion(0); setAmount('1') }}>{open ? 'Cancel' : 'Choose'}</button>
+              {open && <div className="portion-row">
+                <input type="number" inputMode="decimal" min="0.25" step="0.25" aria-label="How many" value={amount} onChange={e => setAmount(e.target.value)} />
+                <select aria-label="Portion size" value={portion} onChange={e => setPortion(Number(e.target.value))}>
+                  {food.portions.map((p, i) => <option key={i} value={i}>{p.label} ({Math.round(p.grams)} g)</option>)}
+                </select>
+                <button className="add-entry-button" type="button" disabled={saving || kcal <= 0} onClick={() => add(food.name, kcal)}>Add</button>
+              </div>}
             </div>
           })}
         </div>}
@@ -163,7 +186,7 @@ export default function Log({ id, password, target }: Props) {
             <label>Food name<input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Greek yogurt" /></label>
             <label>Calories<input type="number" inputMode="numeric" min="1" step="1" value={calories} onChange={e => setCalories(e.target.value)} placeholder=" e.g. 150" /></label>
           </div>
-          <button className="add-entry-button" type="button" disabled={saving || !name.trim() || !calories || Number(calories) <= 0} onClick={add}>{saving ? 'Adding…' : 'Add to food log'}</button>
+          <button className="add-entry-button" type="button" disabled={saving || !name.trim() || !calories || Number(calories) <= 0} onClick={() => add()}>{saving ? 'Adding…' : 'Add to food log'}</button>
         </div>}
       </div>
 
