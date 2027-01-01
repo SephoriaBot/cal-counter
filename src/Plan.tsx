@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-type Recipe = { id: number; title: string; url: string; image?: string; calories: number }
+type Recipe = { id: number; title: string; url: string; image?: string; calories: number; makes?: number }
 type Item = { meal: number; options: { id: number; servings: number }[] }
 type List = { recipes: Recipe[]; more: boolean }
 
@@ -179,7 +179,7 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
               <button disabled={busy} onClick={() => add(recipe.id, meal)}>
                 {recipe.image && <img src={recipe.image} alt="" loading="lazy" draggable={false} />}
                 <strong>{recipe.title}</strong>
-                <small>{recipe.calories} cal per serving</small>
+                <small>{recipe.calories} cal per serving{recipe.makes ? ` · makes ${recipe.makes}` : ''}</small>
               </button>
               <a href={recipe.url} target="_blank" rel="noreferrer">Recipe</a>
               <button className="hide-recipe" onClick={() => saveHidden([...hidden, recipe.id])}>Not for me</button>

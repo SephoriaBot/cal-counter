@@ -27,6 +27,7 @@ const simplify = (r: any) => ({
   title: r.title,
   url: r.sourceUrl || r.spoonacularSourceUrl,
   image: r.image,
+  makes: r.servings,
   calories: Math.round(r.nutrition?.nutrients?.find((n: any) => n.name === 'Calories')?.amount ?? 0),
 })
 
