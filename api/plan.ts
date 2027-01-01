@@ -1,5 +1,6 @@
 import { createClient } from '@libsql/client/web'
-import { getRecipes } from './_recipes.js'
+import { getRecipes, saveRecipes } from './_recipes.js'
+import { browseTasty } from './_tasty.js'
 
 const API = 'https://api.spoonacular.com/recipes'
 
@@ -70,12 +71,24 @@ export default async function handler(req: any, res: any) {
       if (diet === 'High-protein') filters.minProtein = '20'
       const category = String(req.query.category ?? '').slice(0, 30)
       if (category) filters.titleMatch = category
-      const found: any = await spoon('complexSearch', filters)
+      // either source can fail (daily or monthly limit) and the other still shows
+      const [spoonacular, tasty] = await Promise.allSettled([
+        spoon('complexSearch', filters),
+        browseTasty(Number(req.query.browse), diet, category, String(req.query.avoid ?? '')),
+      ])
+      if (spoonacular.status === 'rejected' && tasty.status === 'rejected') throw spoonacular.reason
+      const found: any = spoonacular.status === 'fulfilled' ? spoonacular.value : { results: [], totalResults: 0 }
+      const extra = tasty.status === 'fulfilled' ? tasty.value : []
+      if (extra.length) {
+        const cache = createClient({ url: process.env.TURSO_DATABASE_URL!, authToken: process.env.TURSO_AUTH_TOKEN })
+        await saveRecipes(cache, extra)
+      }
+      if (tasty.status === 'rejected') console.error(tasty.reason)
       return res.status(200).json({
-        recipes: found.results
-          .filter((r: any) => !(req.query.browse === '0' && r.dishTypes?.includes('dessert')))
+        recipes: [...extra, ...found.results
+          .filter((r: any) => !(req.query.browse === '0' && r.dishTypes?.includes('dessert')))]
           .map(simplify).filter((r: any) => r.calories > 0),
-        more: found.totalResults > found.results.length,
+        more: found.totalResults > found.results.length || extra.length > 0,
       })
     }
 
