@@ -1035,6 +1035,9 @@ nav button img { display: block; width: clamp(2rem, 9vw, 2.6rem); height: clamp(
 .slot-title { width: 100%; padding: 6px; border: 0; border-radius: 8px; background: var(--tint); color: var(--ink); font-weight: 700; }
 .slot > p { margin: 0; color: var(--muted); font-size: .8rem; text-align: center; }
 .slot-item { display: flex; justify-content: space-between; gap: 4px; padding: 6px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); }
+/* Servings stepper */
+.servings-step { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.slot-item .servings-step button { align-self: center; min-width: 28px; min-height: 28px; border: 1px solid var(--line); border-radius: 8px; }
 .slot-item button { align-self: start; padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 1.1rem; }
 .slot-total { position: sticky; bottom: 0; padding: 8px; border-radius: 10px; background: var(--tint); text-align: center; }
 

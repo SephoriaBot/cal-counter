@@ -113,6 +113,11 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
     if (json) setDays(json.days)
   }
 
+  async function setServings(index: number, servings: number) {
+    const json = await call('', { action: 'servings', day, index, servings })
+    if (json) setDays(json.days)
+  }
+
   // load only once the Meals tab is actually opened, to save recipe points
   useEffect(() => {
     const watch = new IntersectionObserver(([entry]) => {
@@ -174,7 +179,7 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
               <button disabled={busy} onClick={() => add(recipe.id, meal)}>
                 {recipe.image && <img src={recipe.image} alt="" loading="lazy" draggable={false} />}
                 <strong>{recipe.title}</strong>
-                <small>{recipe.calories} cal</small>
+                <small>{recipe.calories} cal per serving</small>
               </button>
               <a href={recipe.url} target="_blank" rel="noreferrer">Recipe</a>
               <button className="hide-recipe" onClick={() => saveHidden([...hidden, recipe.id])}>Not for me</button>
@@ -216,7 +221,12 @@ export default function Plan({ id, password, calories, diet, weeks, avoid }: Pro
                   <div className="slot-item" key={index}>
                     <span>
                       <a href={recipe.url} target="_blank" rel="noreferrer">{recipe.title}</a>
-                      <small>{recipe.calories} cal</small>
+                      <small>{Math.round(recipe.calories * item.options[0].servings).toLocaleString()} cal</small>
+                      <span className="servings-step">
+                        <button disabled={busy || item.options[0].servings <= 0.5} aria-label={`Fewer servings of ${recipe.title}`} onClick={() => setServings(index, item.options[0].servings - 0.5)}>−</button>
+                        <small>{item.options[0].servings} serving{item.options[0].servings === 1 ? '' : 's'}</small>
+                        <button disabled={busy || item.options[0].servings >= 8} aria-label={`More servings of ${recipe.title}`} onClick={() => setServings(index, item.options[0].servings + 0.5)}>+</button>
+                      </span>
                     </span>
                     <button disabled={busy} aria-label={`Remove ${recipe.title}`} onClick={() => remove(index)}>
                       ×

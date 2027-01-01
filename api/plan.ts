@@ -84,13 +84,15 @@ export default async function handler(req: any, res: any) {
     const days = tidy(rows[0] ? JSON.parse(String(rows[0].data)) : [])
 
     if (req.method === 'PUT') {
-      const { action, day, meal, recipe, index } = req.body ?? {}
+      const { action, day, meal, recipe, index, servings } = req.body ?? {}
       if (!Number.isInteger(day) || day < 0 || day > 27) return res.status(400).json({ error: 'Pick a day.' })
       while (days.length <= day) days.push([])
       if (action === 'add' && [0, 1, 2].includes(meal) && Number.isInteger(recipe))
         days[day].push({ meal, pick: 0, options: [{ id: recipe, servings: 1 }] })
       else if (action === 'remove' && days[day][index])
         days[day].splice(index, 1)
+      else if (action === 'servings' && days[day][index] && servings >= 0.5 && servings <= 8)
+        days[day][index].options[0].servings = servings
       else return res.status(400).json({ error: 'Couldn’t change the planner.' })
       await db.execute({
         sql: 'INSERT INTO plans (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data',
